@@ -55,8 +55,18 @@ The contract under test is in these places:
 - **Where the tests are.** The tests are in `src/test/java/com/frontline/tickets/`. `ApiTest` is
   the parent of every test class. It starts the API and has the helpers that create events,
   ticket types and claims. `EventApiTest`, `TicketTypeApiTest` and `ClaimApiTest` test one group
-  of endpoints each. `ClaimRetryTest` and `SoldOutTest` prove the two rules. `ResponseSchemaTest`
-  checks responses against JSON schemas. JUnit 5, Spring Boot test support and REST Assured were
+  of endpoints each. `NotFoundTest` asks for things that do not exist. `ClaimRetryTest` and
+  `SoldOutTest` prove the two rules. `ResponseSchemaTest` checks responses against JSON schemas.
+- **Shared settings.** `Specs` builds the shared request settings with `RequestSpecBuilder`: the
+  port and the JSON content type. It also builds the expected responses with
+  `ResponseSpecBuilder`: a status code, or an error with its status code and schema. Tests name a
+  status with Spring's `HttpStatus`, such as `HttpStatus.NOT_FOUND`. `Endpoints` has every path.
+- **Test data.** The tests type no names, prices, IDs or messages. `TestData` reads them from
+  `src/test/resources/test-data.properties`. To change a value, such as the buyer's name or the
+  number of requests sent at the same moment, edit that file.
+- **Data-driven tests.** When one test runs with different inputs, the inputs are rows in a CSV
+  file in `src/test/resources/data/`. Each row runs as its own test, and its first column is the
+  test case ID. To add a case, add a row. JUnit 5, Spring Boot test support and REST Assured were
   already in `pom.xml`. The suite added one test dependency, REST Assured's
   `json-schema-validator` 6.0.1, for the schema checks.
 - **Test through HTTP.** Each test class uses `@SpringBootTest` with a random port. That starts
@@ -167,6 +177,21 @@ Each of these endpoints otherwise has only a test that succeeds.
 | TC-API-039 | GET `/api/events/{E}/ticket-types/99999` | Read a ticket type that does not exist | Negative | No ticket type 99999 | None | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
 | TC-API-040 | PUT `/api/events/{E}/ticket-types/99999` | Change a ticket type that does not exist | Negative | No ticket type 99999 | Valid `name`, `price`, `capacity` | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
 | TC-API-041 | DELETE `/api/events/{E}/ticket-types/99999` | Delete a ticket type that does not exist | Negative | No ticket type 99999 | None | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
+
+### Cases that come from data files
+
+These test cases run once for each row of a CSV file in `src/test/resources/data/`. The rows
+after the first one in each file add cases that the tables above do not list.
+
+| ID | File | Rows |
+| --- | --- | --- |
+| TC-API-009 | `invalid-claims.csv` | Empty body, an email that is not an email address, a blank buyer name |
+| TC-API-015 | `invalid-events.csv` | No name, a blank name, no venue, no start time |
+| TC-API-022 | `invalid-ticket-types.csv` | No places, a negative price, no name |
+| TC-API-013, TC-API-039, TC-API-041 | `missing-under-event.csv` | One row each |
+| TC-API-018, TC-API-035, TC-API-037, TC-API-038 | `missing-event.csv` | One row each |
+
+TC-API-008 and TC-API-029 share one test. Its two rows are in the test code, with `@CsvSource`.
 
 ### Response schemas
 
