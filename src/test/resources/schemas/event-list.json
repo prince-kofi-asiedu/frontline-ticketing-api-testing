@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "The plain list of events from GET /api/events. Each item must match event.json.",
+  "type": "array",
+  "items": {
+    "$ref": "event.json"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "One ticket type. Extra fields are allowed, so new fields do not break the tests.",
+  "type": "object",
+  "required": [
+    "id",
+    "eventId",
+    "name",
+    "price",
+    "capacity"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "eventId": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "price": {
+      "type": "number",
+      "minimum": 0
+    },
+    "capacity": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

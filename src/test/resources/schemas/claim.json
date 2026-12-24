@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "One claim. Extra fields are allowed, but buyerEmail and idempotencyKey must never appear, because anyone can read a claim.",
+  "type": "object",
+  "required": [
+    "id",
+    "eventId",
+    "eventName",
+    "venue",
+    "startsAt",
+    "ticketTypeId",
+    "ticketTypeName",
+    "price",
+    "buyerName",
+    "claimedAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "eventId": {
+      "type": "integer"
+    },
+    "eventName": {
+      "type": "string"
+    },
+    "venue": {
+      "type": "string"
+    },
+    "startsAt": {
+      "type": "string"
+    },
+    "ticketTypeId": {
+      "type": "integer"
+    },
+    "ticketTypeName": {
+      "type": "string"
+    },
+    "price": {
+      "type": "number",
+      "minimum": 0
+    },
+    "buyerName": {
+      "type": "string"
+    },
+    "claimedAt": {
+      "type": "string"
+    }
+  },
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "buyerEmail"
+        ]
+      },
+      {
+        "required": [
+          "idempotencyKey"
+        ]
+      }
+    ]
+  }
+}

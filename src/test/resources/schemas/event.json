@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "One event. Extra fields are allowed, so new fields do not break the tests.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "venue",
+    "startsAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "venue": {
+      "type": "string"
+    },
+    "startsAt": {
+      "type": "string"
+    }
+  }
+}
