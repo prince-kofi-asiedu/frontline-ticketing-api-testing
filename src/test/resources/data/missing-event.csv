@@ -1,0 +1,5 @@
+tcId,method,path
+TC-API-018,GET,/api/events/{eventId}
+TC-API-037,DELETE,/api/events/{eventId}
+TC-API-038,GET,/api/events/{eventId}/ticket-types
+TC-API-035,GET,/api/events/{eventId}/claims

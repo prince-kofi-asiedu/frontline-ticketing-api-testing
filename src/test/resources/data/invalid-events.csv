@@ -1,0 +1,5 @@
+tcId,scenario,name,venue,hasStart,field
+TC-API-015,No name,,Accra Arena,true,name
+TC-API-015,Blank name,"   ",Accra Arena,true,name
+TC-API-015,No venue,Highlife Night,,true,venue
+TC-API-015,No start time,Highlife Night,Accra Arena,false,startsAt

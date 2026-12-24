@@ -46,7 +46,7 @@ The contract under test is in these places:
 1. Every endpoint has at least one test that succeeds and one that fails as expected. The one
    exception is GET `/api/events`, which has no way to fail.
 2. The retry and sold-out tests below pass.
-3. GitHub Actions runs the tests with `mvn test` on every push and pull request, and a failing
+3. GitHub Actions runs the tests with `./mvnw test` on every push and pull request, and a failing
    test fails the build.
 4. Each run produces an Allure report.
 
@@ -55,8 +55,18 @@ The contract under test is in these places:
 - **Where the tests are.** The tests are in `src/test/java/com/frontline/tickets/`. `ApiTest` is
   the parent of every test class. It starts the API and has the helpers that create events,
   ticket types and claims. `EventApiTest`, `TicketTypeApiTest` and `ClaimApiTest` test one group
-  of endpoints each. `ClaimRetryTest` and `SoldOutTest` prove the two rules. `ResponseSchemaTest`
-  checks responses against JSON schemas. JUnit 5, Spring Boot test support and REST Assured were
+  of endpoints each. `NotFoundTest` asks for things that do not exist. `ClaimRetryTest` and
+  `SoldOutTest` prove the two rules. `ResponseSchemaTest` checks responses against JSON schemas.
+- **Shared settings.** `Specs` builds the shared request settings with `RequestSpecBuilder`: the
+  port and the JSON content type. It also builds the expected responses with
+  `ResponseSpecBuilder`: a status code, or an error with its status code and schema. Tests name a
+  status with Spring's `HttpStatus`, such as `HttpStatus.NOT_FOUND`. `Endpoints` has every path.
+- **Test data.** The tests type no names, prices, IDs or messages. `TestData` reads them from
+  `src/test/resources/test-data.properties`. To change a value, such as the buyer's name or the
+  number of requests sent at the same moment, edit that file.
+- **Data-driven tests.** When one test runs with different inputs, the inputs are rows in a CSV
+  file in `src/test/resources/data/`. Each row runs as its own test, and its first column is the
+  test case ID. To add a case, add a row. JUnit 5, Spring Boot test support and REST Assured were
   already in `pom.xml`. The suite added one test dependency, REST Assured's
   `json-schema-validator` 6.0.1, for the schema checks.
 - **Test through HTTP.** Each test class uses `@SpringBootTest` with a random port. That starts
@@ -168,6 +178,21 @@ Each of these endpoints otherwise has only a test that succeeds.
 | TC-API-040 | PUT `/api/events/{E}/ticket-types/99999` | Change a ticket type that does not exist | Negative | No ticket type 99999 | Valid `name`, `price`, `capacity` | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
 | TC-API-041 | DELETE `/api/events/{E}/ticket-types/99999` | Delete a ticket type that does not exist | Negative | No ticket type 99999 | None | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
 
+### Cases that come from data files
+
+These test cases run once for each row of a CSV file in `src/test/resources/data/`. The rows
+after the first one in each file add cases that the tables above do not list.
+
+| ID | File | Rows |
+| --- | --- | --- |
+| TC-API-009 | `invalid-claims.csv` | Empty body, an email that is not an email address, a blank buyer name |
+| TC-API-015 | `invalid-events.csv` | No name, a blank name, no venue, no start time |
+| TC-API-022 | `invalid-ticket-types.csv` | No places, a negative price, no name |
+| TC-API-013, TC-API-039, TC-API-041 | `missing-under-event.csv` | One row each |
+| TC-API-018, TC-API-035, TC-API-037, TC-API-038 | `missing-event.csv` | One row each |
+
+TC-API-008 and TC-API-029 share one test. Its two rows are in the test code, with `@CsvSource`.
+
 ### Response schemas
 
 Each of these tests sends one request and checks the response against one schema in
@@ -217,24 +242,25 @@ Supporting test:
 | REST Assured JSON Schema Validator | Checks a response against a schema file with `matchesJsonSchemaInClasspath` |
 | Allure | Turns the results into a report with a page for each test. Added to `pom.xml` in a later task |
 | Checkstyle | Checks the style of the test code as well as the API code. A style error stops the build |
-| GitHub Actions | Runs `mvn test` on every push and pull request, and saves the Allure report |
+| GitHub Actions | Runs `./mvnw test` on every push and pull request, and saves the Allure report |
 | Postman and Newman | Explore the endpoints by hand, and run the same sanity checks from the command line |
 
 To run the tests on your machine:
 
-1. Run `mvn test`.
-2. Run `mvn allure:serve` to open the report in a browser.
+1. Run `./mvnw test`.
+2. Run `./mvnw allure:serve` to open the report in a browser.
 
 To run the Postman collection:
 
-1. Run `mvn spring-boot:run` to start the API on port 8080.
+1. Run `./mvnw spring-boot:run` to start the API on port 8080.
 2. Run `npx newman run postman/frontline-tickets.postman_collection.json -e postman/local.postman_environment.json`.
 
 The collection makes its own event one year ahead, so you can run it again on the same server.
 In the Postman app, import both files and run the collection folders in order.
 
-Use `mvn test`, not `mvn verify`. `mvn verify` also requires the tests to cover 100% of the API's
-code. These API tests check behaviour through HTTP and are not written to reach every line.
+Use `./mvnw test`, not `./mvnw verify`. `./mvnw verify` also requires the tests to cover 100% of
+the API's code. These API tests check behaviour through HTTP and are not written to reach
+every line.
 
 ## Deliverables
 

@@ -1,0 +1,4 @@
+tcId,scenario,ticketTypeId,buyerName,buyerEmail,fields
+TC-API-009,Empty body,,,,ticketTypeId;buyerName;buyerEmail
+TC-API-009,Email is not an email address,1,Ama Mensah,not-an-email,buyerEmail
+TC-API-009,Blank buyer name,1,"   ",ama@example.com,buyerName

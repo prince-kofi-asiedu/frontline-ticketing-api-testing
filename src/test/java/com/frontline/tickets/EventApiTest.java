@@ -9,44 +9,50 @@ import static org.hamcrest.Matchers.notNullValue;
 
 import io.restassured.response.Response;
 import java.time.LocalDateTime;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
+import org.springframework.http.HttpStatus;
 
 class EventApiTest extends ApiTest {
+
+    private static final String NAME = TestData.text("event.name");
+    private static final String VENUE = TestData.text("event.venue");
 
     @Test
     @DisplayName("TC-API-014: Create an event")
     void createAnEvent() {
         LocalDateTime startsAt = nextYear();
-        Response response = json().body(eventBody("Highlife Night", startsAt))
-                .post("/api/events");
+        Response response = given().body(eventBody(startsAt)).post(Endpoints.EVENTS);
+        int eventId = response.path("id");
         response.then()
-                .statusCode(201)
-                .header("Location", endsWith("/api/events/" + response.path("id")))
+                .spec(Specs.status(HttpStatus.CREATED))
+                .header("Location", endsWith(Endpoints.fill(Endpoints.EVENT, eventId)))
                 .body("id", notNullValue())
-                .body("name", equalTo("Highlife Night"))
-                .body("venue", equalTo("Accra Arena"))
+                .body("name", equalTo(NAME))
+                .body("venue", equalTo(VENUE))
                 .body("startsAt", equalTo(startsAt.toString()));
     }
 
-    @Test
-    @DisplayName("TC-API-015: Create an event without a name")
-    void createAnEventWithoutAName() {
-        Response response = json()
-                .body(Map.of("venue", "Accra Arena", "startsAt", nextYear().toString()))
-                .post("/api/events");
-        assertError(response, 400, "Invalid request");
-        response.then().body("fields", hasKey("name"));
+    @ParameterizedTest(name = "{0}: Create an event. {1}")
+    @CsvFileSource(resources = "/data/invalid-events.csv", numLinesToSkip = 1)
+    void createAnInvalidEvent(String tcId, String scenario, String name, String venue,
+            boolean hasStart, String field) {
+        LocalDateTime startsAt = hasStart ? nextYear() : null;
+        Response response = given().body(eventBody(name, venue, startsAt))
+                .post(Endpoints.EVENTS);
+        assertError(response, HttpStatus.BAD_REQUEST, TestData.text("message.invalid-request"));
+        response.then().body("fields", hasKey(field));
     }
 
     @Test
     @DisplayName("TC-API-016: List events")
     void listEvents() {
         int eventId = createEvent(nextYear());
-        given().get("/api/events")
+        given().get(Endpoints.EVENTS)
                 .then()
-                .statusCode(200)
+                .spec(Specs.status(HttpStatus.OK))
                 .body("id", hasItem(eventId));
     }
 
@@ -55,35 +61,29 @@ class EventApiTest extends ApiTest {
     void readAnEvent() {
         LocalDateTime startsAt = nextYear();
         int eventId = createEvent(startsAt);
-        given().get("/api/events/{id}", eventId)
+        given().get(Endpoints.EVENT, eventId)
                 .then()
-                .statusCode(200)
+                .spec(Specs.status(HttpStatus.OK))
                 .body("id", equalTo(eventId))
-                .body("name", equalTo("Highlife Night"))
-                .body("venue", equalTo("Accra Arena"))
+                .body("name", equalTo(NAME))
+                .body("venue", equalTo(VENUE))
                 .body("startsAt", equalTo(startsAt.toString()));
-    }
-
-    @Test
-    @DisplayName("TC-API-018: Read an event that does not exist")
-    void readAnEventThatDoesNotExist() {
-        assertError(given().get("/api/events/{id}", MISSING_ID),
-                404, "Event 99999 not found");
     }
 
     @Test
     @DisplayName("TC-API-019: Change an event")
     void changeAnEvent() {
         int eventId = createEvent(nextYear());
+        String newName = TestData.text("event.updated.name");
+        String newVenue = TestData.text("event.updated.venue");
         LocalDateTime newStart = nextYear().plusDays(7);
-        json().body(Map.of("name", "Tech in Kumasi", "venue", "Kumasi City Hall",
-                        "startsAt", newStart.toString()))
-                .put("/api/events/{id}", eventId)
+        given().body(eventBody(newName, newVenue, newStart))
+                .put(Endpoints.EVENT, eventId)
                 .then()
-                .statusCode(200)
+                .spec(Specs.status(HttpStatus.OK))
                 .body("id", equalTo(eventId))
-                .body("name", equalTo("Tech in Kumasi"))
-                .body("venue", equalTo("Kumasi City Hall"))
+                .body("name", equalTo(newName))
+                .body("venue", equalTo(newVenue))
                 .body("startsAt", equalTo(newStart.toString()));
     }
 
@@ -91,22 +91,18 @@ class EventApiTest extends ApiTest {
     @DisplayName("TC-API-020: Delete an event")
     void deleteAnEvent() {
         int eventId = createEvent(nextYear());
-        given().delete("/api/events/{id}", eventId).then().statusCode(204);
-        given().get("/api/events/{id}", eventId).then().statusCode(404);
+        given().delete(Endpoints.EVENT, eventId)
+                .then().spec(Specs.status(HttpStatus.NO_CONTENT));
+        given().get(Endpoints.EVENT, eventId)
+                .then().spec(Specs.status(HttpStatus.NOT_FOUND));
     }
 
     @Test
     @DisplayName("TC-API-036: Change an event that does not exist")
     void changeAnEventThatDoesNotExist() {
-        Response response = json().body(eventBody("Highlife Night", nextYear()))
-                .put("/api/events/{id}", MISSING_ID);
-        assertError(response, 404, "Event 99999 not found");
-    }
-
-    @Test
-    @DisplayName("TC-API-037: Delete an event that does not exist")
-    void deleteAnEventThatDoesNotExist() {
-        assertError(given().delete("/api/events/{id}", MISSING_ID),
-                404, "Event 99999 not found");
+        Response response = given().body(eventBody(nextYear()))
+                .put(Endpoints.EVENT, MISSING_ID);
+        assertError(response, HttpStatus.NOT_FOUND,
+                TestData.message("message.event-not-found", MISSING_ID));
     }
 }
