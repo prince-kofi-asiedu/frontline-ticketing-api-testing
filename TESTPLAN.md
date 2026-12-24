@@ -1,6 +1,6 @@
 # Frontline Tickets API: test plan
 
-**Frontline Tickets API test plan** · Version 1.1 · Last updated: 24 Dec 2026 · Owner: Frontline Tickets QA
+**Frontline Tickets API test plan** · Version 1.2 · Last updated: 24 Dec 2026 · Owner: Frontline Tickets QA
 
 ## Introduction
 
@@ -43,7 +43,8 @@ The contract under test is in these places:
 
 **Testing is done when**
 
-1. Every endpoint has at least one test that succeeds and one that fails as expected.
+1. Every endpoint has at least one test that succeeds and one that fails as expected. The one
+   exception is GET `/api/events`, which has no way to fail.
 2. The retry and sold-out tests below pass.
 3. GitHub Actions runs the tests with `mvn test` on every push and pull request, and a failing
    test fails the build.
@@ -51,9 +52,13 @@ The contract under test is in these places:
 
 ## Test approach
 
-- **Starting point.** The project has no tests yet. The test tools (JUnit 5, Spring Boot test
-  support and REST Assured) are already in `pom.xml`. The suite starts from an empty
-  `src/test/java` folder.
+- **Where the tests are.** The tests are in `src/test/java/com/frontline/tickets/`. `ApiTest` is
+  the parent of every test class. It starts the API and has the helpers that create events,
+  ticket types and claims. `EventApiTest`, `TicketTypeApiTest` and `ClaimApiTest` test one group
+  of endpoints each. `ClaimRetryTest` and `SoldOutTest` prove the two rules. `ResponseSchemaTest`
+  checks responses against JSON schemas. JUnit 5, Spring Boot test support and REST Assured were
+  already in `pom.xml`. The suite added one test dependency, REST Assured's
+  `json-schema-validator` 6.0.1, for the schema checks.
 - **Test through HTTP.** Each test class uses `@SpringBootTest` with a random port. That starts
   the real API on a free port, and the test sends real HTTP requests to it with REST Assured, as
   the website does. The tests never change the API's code.
@@ -66,26 +71,31 @@ The contract under test is in these places:
 - **Check the promised fields, not the whole response.** A test checks the status code and each
   field the contract promises, one by one. It never compares the whole response body. When ticket
   tiers add new fields, these tests keep passing.
-- **Error responses.** Every error test also checks that the body has `timestamp`, `status`,
-  `error`, `message` and `fields`.
+- **Error responses.** Every error test also checks that the body matches the error schema. The
+  body must have `timestamp`, `status`, `error`, `message` and `fields`.
+- **Schema checks.** A JSON schema describes the shape of one kind of response. It lists the
+  required fields and their types. The schemas are in `src/test/resources/schemas/`, and the
+  tests check them with `matchesJsonSchemaInClasspath`. No schema forbids extra fields, so new
+  fields such as ticket tiers do not break them. The claim schema does forbid `buyerEmail` and
+  `idempotencyKey`, because anyone can read a claim.
 
 ## Endpoints
 
 | Method | Path | Test cases |
 | --- | --- | --- |
-| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010 |
-| GET | `/api/events/{eventId}/claims` | TC-API-011 |
+| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010, TC-API-027 to TC-API-034, TC-API-045 |
+| GET | `/api/events/{eventId}/claims` | TC-API-011, TC-API-035, TC-API-046 |
 | GET | `/api/events/{eventId}/claims/{id}` | TC-API-012, TC-API-013 |
-| POST | `/api/events` | TC-API-014, TC-API-015 |
-| GET | `/api/events` | TC-API-016 |
-| GET | `/api/events/{id}` | TC-API-017, TC-API-018 |
-| PUT | `/api/events/{id}` | TC-API-019 |
-| DELETE | `/api/events/{id}` | TC-API-020 |
+| POST | `/api/events` | TC-API-014, TC-API-015, TC-API-042 |
+| GET | `/api/events` | TC-API-016, TC-API-043 |
+| GET | `/api/events/{id}` | TC-API-017, TC-API-018, TC-API-047 |
+| PUT | `/api/events/{id}` | TC-API-019, TC-API-036 |
+| DELETE | `/api/events/{id}` | TC-API-020, TC-API-037 |
 | POST | `/api/events/{eventId}/ticket-types` | TC-API-021, TC-API-022 |
-| GET | `/api/events/{eventId}/ticket-types` | TC-API-023 |
-| GET | `/api/events/{eventId}/ticket-types/{id}` | TC-API-024 |
-| PUT | `/api/events/{eventId}/ticket-types/{id}` | TC-API-025 |
-| DELETE | `/api/events/{eventId}/ticket-types/{id}` | TC-API-026 |
+| GET | `/api/events/{eventId}/ticket-types` | TC-API-023, TC-API-038 |
+| GET | `/api/events/{eventId}/ticket-types/{id}` | TC-API-024, TC-API-039, TC-API-044 |
+| PUT | `/api/events/{eventId}/ticket-types/{id}` | TC-API-025, TC-API-040 |
+| DELETE | `/api/events/{eventId}/ticket-types/{id}` | TC-API-026, TC-API-041 |
 
 ## Test cases
 
@@ -131,19 +141,68 @@ requests at once to check that both rules still hold.
 | TC-API-027 | POST `/api/events/{E}/claims` | Send 10 copies of one claim at the same moment | Edge | T has 5 places | 10 requests, all with key K1 | One **201** and nine **200**, all with the same `id`. Event E has 1 claim |
 | TC-API-028 | POST `/api/events/{E}/claims` | 10 buyers try to claim 5 places at the same moment | Edge | T has 5 places | 10 requests, each with its own key | Five **201** and five **409**. Event E has 5 claims |
 
+### More cases from the design note
+
+These cases come from `APIDesignNote.MD`. Each one checks a single status code or message.
+
+| ID | Endpoint | Test scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-API-029 | POST `/api/events/{E}/claims` | Claim with a blank key | Negative | T has places | `Idempotency-Key` is three spaces | **400 Bad Request**, `fields.Idempotency-Key` is "must not be blank" |
+| TC-API-030 | POST `/api/events/{E}/claims` | Claim a ticket type that does not exist | Negative | No ticket type 99999 | Key K1, ticket type 99999 | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
+| TC-API-031 | POST `/api/events/{E2}/claims` | Use the same key for a different event | Negative | K1 claimed a ticket for event E. E2 is a second event | Key K1, same body | **422 Unprocessable Content**. E2 has no claims |
+| TC-API-032 | POST `/api/events/{E}/claims` | Send the same claim again after the event is deleted | Edge | K1 claimed a ticket, then E was deleted | Key K1, same body | **200 OK** with the first claim's `id` |
+| TC-API-033 | POST `/api/events/{E}/claims` | Send the same claim again after the event has started | Edge | K1 claimed a ticket, then a PUT moved E's `startsAt` to one hour ago | Key K1, same body | **200 OK** with the first claim's `id`, not 409 |
+| TC-API-034 | POST `/api/events/abc/claims` | Claim with an event ID that is not a number | Negative | None | Key K1 | **400 Bad Request**, `fields.eventId` is "has an invalid value" |
+
+### Requests for things that do not exist
+
+Each of these endpoints otherwise has only a test that succeeds.
+
+| ID | Endpoint | Test scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-API-035 | GET `/api/events/99999/claims` | List claims for an event that does not exist | Negative | No event 99999 | None | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-036 | PUT `/api/events/99999` | Change an event that does not exist | Negative | No event 99999 | Valid `name`, `venue`, `startsAt` | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-037 | DELETE `/api/events/99999` | Delete an event that does not exist | Negative | No event 99999 | None | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-038 | GET `/api/events/99999/ticket-types` | List ticket types for an event that does not exist | Negative | No event 99999 | None | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-039 | GET `/api/events/{E}/ticket-types/99999` | Read a ticket type that does not exist | Negative | No ticket type 99999 | None | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
+| TC-API-040 | PUT `/api/events/{E}/ticket-types/99999` | Change a ticket type that does not exist | Negative | No ticket type 99999 | Valid `name`, `price`, `capacity` | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
+| TC-API-041 | DELETE `/api/events/{E}/ticket-types/99999` | Delete a ticket type that does not exist | Negative | No ticket type 99999 | None | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
+
+### Response schemas
+
+Each of these tests sends one request and checks the response against one schema in
+`src/test/resources/schemas/`. They are in `ResponseSchemaTest`.
+
+| ID | Endpoint | Test scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-API-042 | POST `/api/events` | A new event matches the event schema | Positive | None | `name`, `venue`, `startsAt` one year ahead | **201 Created**. Body matches `event.json` |
+| TC-API-043 | GET `/api/events` | The list of events matches the event list schema | Positive | E exists | None | **200 OK**. Body matches `event-list.json` |
+| TC-API-044 | GET `/api/events/{E}/ticket-types/{T}` | A ticket type matches the ticket type schema | Positive | T exists | None | **200 OK**. Body matches `ticket-type.json` |
+| TC-API-045 | POST `/api/events/{E}/claims` | A new claim matches the claim schema | Positive | T has places | Key K1 | **201 Created**. Body matches `claim.json` |
+| TC-API-046 | GET `/api/events/{E}/claims` | The list of claims matches the claim list schema | Positive | E has a claim | None | **200 OK**. Body matches `claim-list.json` |
+| TC-API-047 | GET `/api/events/99999` | An error matches the error schema | Negative | No event 99999 | None | **404 Not Found**. Body matches `error.json` |
+
 ### The tests that prove the two rules
 
 **A retried claim never issues a second ticket.**
 
-- TC-API-002, `ClaimRetryTest.sameKeyReturnsTheFirstTicket`. The second request gets `200` and the
-  first claim's `id`. The event still has one claim.
+The proof is TC-API-002, `ClaimRetryTest.sameKeyReturnsTheFirstTicket`. The second request gets
+`200` and the first claim's `id`. The event still has one claim.
+
+Supporting tests:
+
 - TC-API-027, `ClaimRetryTest.copiesSentAtTheSameMomentIssueOneTicket`. Ten copies sent together
   produce one ticket.
+- TC-API-003, `ClaimRetryTest.retryAfterSellOutReturnsTheFirstTicket`. A retry that arrives after
+  the last place is taken still gets the first ticket back, not `409`.
 
 **A sold-out ticket type refuses new claims.**
 
-- TC-API-006, `SoldOutTest.claimForASoldOutTicketTypeIsRefused`. After the last place is taken, a
-  new claim gets `409` and the number of claims does not change.
+The proof is TC-API-006, `SoldOutTest.claimForASoldOutTicketTypeIsRefused`. After the last place
+is taken, a new claim gets `409` and the number of claims does not change.
+
+Supporting test:
+
 - TC-API-028, `SoldOutTest.buyersRacingForTheLastPlacesNeverOversell`. Ten buyers sent together for
   five places get exactly five tickets.
 
@@ -155,14 +214,24 @@ requests at once to check that both rules still hold.
 | Spring Boot test support | Starts the real API on a free port for each test class |
 | JUnit 5 | Runs the tests |
 | REST Assured | Sends the HTTP requests and checks the responses |
+| REST Assured JSON Schema Validator | Checks a response against a schema file with `matchesJsonSchemaInClasspath` |
 | Allure | Turns the results into a report with a page for each test. Added to `pom.xml` in a later task |
 | Checkstyle | Checks the style of the test code as well as the API code. A style error stops the build |
 | GitHub Actions | Runs `mvn test` on every push and pull request, and saves the Allure report |
+| Postman and Newman | Explore the endpoints by hand, and run the same sanity checks from the command line |
 
 To run the tests on your machine:
 
 1. Run `mvn test`.
 2. Run `mvn allure:serve` to open the report in a browser.
+
+To run the Postman collection:
+
+1. Run `mvn spring-boot:run` to start the API on port 8080.
+2. Run `npx newman run postman/frontline-tickets.postman_collection.json -e postman/local.postman_environment.json`.
+
+The collection makes its own event one year ahead, so you can run it again on the same server.
+In the Postman app, import both files and run the collection folders in order.
 
 Use `mvn test`, not `mvn verify`. `mvn verify` also requires the tests to cover 100% of the API's
 code. These API tests check behaviour through HTTP and are not written to reach every line.
@@ -173,6 +242,7 @@ code. These API tests check behaviour through HTTP and are not written to reach 
 | --- | --- |
 | This test plan | `TESTPLAN.md` |
 | Automated tests | `src/test/java/com/frontline/tickets/` |
+| Postman collection | `postman/frontline-tickets.postman_collection.json` and `postman/local.postman_environment.json` |
 | CI pipeline | `.github/workflows/api-tests.yml` |
 | Allure report | Saved with each GitHub Actions run |
 | Defect log | A GitHub issue for each bug the tests find |
