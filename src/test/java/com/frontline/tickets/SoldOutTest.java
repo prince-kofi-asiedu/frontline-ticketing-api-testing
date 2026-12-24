@@ -8,33 +8,36 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
-/** Proves that a sold-out ticket type refuses new claims. */
 class SoldOutTest extends ApiTest {
+
+    private static final int REQUESTS = TestData.number("race.requests");
+    private static final int PLACES = TestData.number("race.places");
 
     @Test
     @DisplayName("TC-API-006: Claim when the ticket type is sold out")
     void claimForASoldOutTicketTypeIsRefused() {
-        Sale sale = openSale(1);
-        claim(sale, newKey(), BUYER).then().statusCode(201);
-        String message = "Ticket type " + sale.ticketTypeId()
-                + " is sold out for event " + sale.eventId();
-        assertError(claim(sale, newKey(), BUYER), 409, message);
+        Sale sale = openSale(TestData.number("last-place.capacity"));
+        claim(sale, newKey(), BUYER).then().spec(Specs.status(HttpStatus.CREATED));
+        String message = TestData.message("message.sold-out",
+                sale.ticketTypeId(), sale.eventId());
+        assertError(claim(sale, newKey(), BUYER), HttpStatus.CONFLICT, message);
         assertEquals(1, claimCount(sale.eventId()));
     }
 
     @Test
-    @DisplayName("TC-API-028: 10 buyers try to claim 5 places at the same moment")
+    @DisplayName("TC-API-028: More buyers than places claim at the same moment")
     void buyersRacingForTheLastPlacesNeverOversell() throws Exception {
-        Sale sale = openSale(5);
+        Sale sale = openSale(PLACES);
         List<Callable<Response>> buyers = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            String buyerName = "Buyer " + i;
+        for (int i = 0; i < REQUESTS; i++) {
+            String buyerName = BUYER + " " + i;
             buyers.add(() -> claim(sale, newKey(), buyerName));
         }
         List<Response> responses = sendAtTheSameTime(buyers);
-        assertEquals(5, countStatus(responses, 201));
-        assertEquals(5, countStatus(responses, 409));
-        assertEquals(5, claimCount(sale.eventId()));
+        assertEquals(PLACES, countStatus(responses, HttpStatus.CREATED));
+        assertEquals(REQUESTS - PLACES, countStatus(responses, HttpStatus.CONFLICT));
+        assertEquals(PLACES, claimCount(sale.eventId()));
     }
 }

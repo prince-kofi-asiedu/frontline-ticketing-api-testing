@@ -1,0 +1,4 @@
+tcId,method,path,messageKey
+TC-API-039,GET,/api/events/{eventId}/ticket-types/{id},message.ticket-type-not-found
+TC-API-041,DELETE,/api/events/{eventId}/ticket-types/{id},message.ticket-type-not-found
+TC-API-013,GET,/api/events/{eventId}/claims/{id},message.claim-not-found

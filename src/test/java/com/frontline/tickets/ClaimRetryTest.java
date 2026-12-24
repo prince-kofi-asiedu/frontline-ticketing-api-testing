@@ -10,20 +10,23 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
-/** Proves that a retried claim never issues a second ticket. */
 class ClaimRetryTest extends ApiTest {
+
+    private static final int CAPACITY = TestData.number("ticket-type.capacity");
+    private static final int LAST_PLACE = TestData.number("last-place.capacity");
+    private static final int REQUESTS = TestData.number("race.requests");
 
     private Response firstClaim(Sale sale, String key) {
         Response first = claim(sale, key, BUYER);
-        first.then().statusCode(201);
+        first.then().spec(Specs.status(HttpStatus.CREATED));
         return first;
     }
 
-    /** A retry gets 200 and the same claim as the first request. */
     private static void assertRetryReturns(Response retry, Response first) {
         retry.then()
-                .statusCode(200)
+                .spec(Specs.status(HttpStatus.OK))
                 .header("Location", equalTo(first.header("Location")))
                 .body("id", equalTo(claimId(first)));
     }
@@ -31,7 +34,7 @@ class ClaimRetryTest extends ApiTest {
     @Test
     @DisplayName("TC-API-002: Send the same claim again")
     void sameKeyReturnsTheFirstTicket() {
-        Sale sale = openSale(2);
+        Sale sale = openSale(CAPACITY);
         String key = newKey();
         Response first = firstClaim(sale, key);
         assertRetryReturns(claim(sale, key, BUYER), first);
@@ -41,7 +44,7 @@ class ClaimRetryTest extends ApiTest {
     @Test
     @DisplayName("TC-API-003: Send the same claim again after the tickets sell out")
     void retryAfterSellOutReturnsTheFirstTicket() {
-        Sale sale = openSale(1);
+        Sale sale = openSale(LAST_PLACE);
         String key = newKey();
         Response first = firstClaim(sale, key);
         assertRetryReturns(claim(sale, key, BUYER), first);
@@ -49,17 +52,17 @@ class ClaimRetryTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("TC-API-027: Send 10 copies of one claim at the same moment")
+    @DisplayName("TC-API-027: Send many copies of one claim at the same moment")
     void copiesSentAtTheSameMomentIssueOneTicket() throws Exception {
-        Sale sale = openSale(5);
+        Sale sale = openSale(TestData.number("race.places"));
         String key = newKey();
         List<Callable<Response>> copies = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < REQUESTS; i++) {
             copies.add(() -> claim(sale, key, BUYER));
         }
         List<Response> responses = sendAtTheSameTime(copies);
-        assertEquals(1, countStatus(responses, 201));
-        assertEquals(9, countStatus(responses, 200));
+        assertEquals(1, countStatus(responses, HttpStatus.CREATED));
+        assertEquals(REQUESTS - 1, countStatus(responses, HttpStatus.OK));
         for (Response response : responses) {
             assertEquals(claimId(responses.get(0)), claimId(response));
         }
@@ -69,22 +72,23 @@ class ClaimRetryTest extends ApiTest {
     @Test
     @DisplayName("TC-API-032: Send the same claim again after the event is deleted")
     void retryAfterTheEventIsDeletedReturnsTheFirstTicket() {
-        Sale sale = openSale(2);
+        Sale sale = openSale(CAPACITY);
         String key = newKey();
         Response first = firstClaim(sale, key);
-        given().delete("/api/events/{id}", sale.eventId()).then().statusCode(204);
+        given().delete(Endpoints.EVENT, sale.eventId())
+                .then().spec(Specs.status(HttpStatus.NO_CONTENT));
         assertRetryReturns(claim(sale, key, BUYER), first);
     }
 
     @Test
     @DisplayName("TC-API-033: Send the same claim again after the event has started")
     void retryAfterTheEventStartsReturnsTheFirstTicket() {
-        Sale sale = openSale(2);
+        Sale sale = openSale(CAPACITY);
         String key = newKey();
         Response first = firstClaim(sale, key);
-        json().body(eventBody("Highlife Night", anHourAgo()))
-                .put("/api/events/{id}", sale.eventId())
-                .then().statusCode(200);
+        given().body(eventBody(anHourAgo()))
+                .put(Endpoints.EVENT, sale.eventId())
+                .then().spec(Specs.status(HttpStatus.OK));
         assertRetryReturns(claim(sale, key, BUYER), first);
     }
 }

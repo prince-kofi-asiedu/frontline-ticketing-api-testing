@@ -1,18 +1,16 @@
 package com.frontline.tickets;
 
 import static io.restassured.RestAssured.given;
-import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,39 +21,27 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpStatus;
 
-/**
- * The parent of every test class. It starts the real API on a free port, and the tests send
- * it HTTP requests, as the website does.
- *
- * <p>Each test creates its own event and ticket type. Tests do not depend on each other or on
- * the sample data.
- *
- * <p>REST Assured reads JSON numbers as {@code int} and JSON decimals as {@code float}. That is
- * why IDs here are {@code int} and the tests compare prices with values such as {@code 150.0f}.
- */
+// REST Assured reads JSON numbers as int and JSON decimals as float, so IDs here are int
+// and prices are compared as floats.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 abstract class ApiTest {
 
-    static final int MISSING_ID = 99999;
-    static final String BUYER = "Ama Mensah";
-    static final String EMAIL = "ama@example.com";
     static final String KEY_HEADER = "Idempotency-Key";
+    static final int MISSING_ID = TestData.number("missing.id");
+    static final String BUYER = TestData.text("buyer.name");
+    static final String EMAIL = TestData.text("buyer.email");
 
-    // The API reads start times as local times in this zone. See tickets.time-zone.
-    private static final ZoneId ZONE = ZoneId.of("Africa/Accra");
+    private static final ZoneId ZONE = ZoneId.of(TestData.text("time.zone"));
 
     @LocalServerPort
     private int port;
 
     @BeforeEach
     void pointRestAssuredAtTheApi() {
-        RestAssured.port = port;
-    }
-
-    /** Starts a request that sends a JSON body. */
-    static RequestSpecification json() {
-        return given().contentType(ContentType.JSON);
+        RestAssured.requestSpecification = Specs.request(port);
+        RestAssured.enableLoggingOfRequestAndResponseIfValidationFails();
     }
 
     static LocalDateTime nextYear() {
@@ -70,33 +56,58 @@ abstract class ApiTest {
         return UUID.randomUUID().toString();
     }
 
-    static Map<String, Object> eventBody(String name, LocalDateTime startsAt) {
-        return Map.of("name", name, "venue", "Accra Arena", "startsAt", startsAt.toString());
+    static Map<String, Object> eventBody(String name, String venue, LocalDateTime startsAt) {
+        Map<String, Object> body = new HashMap<>();
+        putIfPresent(body, "name", name);
+        putIfPresent(body, "venue", venue);
+        if (startsAt != null) {
+            body.put("startsAt", startsAt.toString());
+        }
+        return body;
     }
 
-    static Map<String, Object> ticketTypeBody(String name, String price, int capacity) {
-        return Map.of("name", name, "price", price, "capacity", capacity);
+    static Map<String, Object> eventBody(LocalDateTime startsAt) {
+        return eventBody(TestData.text("event.name"), TestData.text("event.venue"), startsAt);
     }
 
-    static Map<String, Object> claimBody(int ticketTypeId, String buyerName) {
-        return Map.of("ticketTypeId", ticketTypeId, "buyerName", buyerName, "buyerEmail", EMAIL);
+    static Map<String, Object> ticketTypeBody(String name, String price, Integer capacity) {
+        Map<String, Object> body = new HashMap<>();
+        putIfPresent(body, "name", name);
+        putIfPresent(body, "price", price);
+        putIfPresent(body, "capacity", capacity);
+        return body;
+    }
+
+    static Map<String, Object> claimBody(Integer ticketTypeId, String buyerName, String email) {
+        Map<String, Object> body = new HashMap<>();
+        putIfPresent(body, "ticketTypeId", ticketTypeId);
+        putIfPresent(body, "buyerName", buyerName);
+        putIfPresent(body, "buyerEmail", email);
+        return body;
+    }
+
+    private static void putIfPresent(Map<String, Object> body, String field, Object value) {
+        if (value != null) {
+            body.put(field, value);
+        }
     }
 
     int createEvent(LocalDateTime startsAt) {
-        return json().body(eventBody("Highlife Night", startsAt))
-                .post("/api/events")
-                .then().statusCode(201)
+        return given().body(eventBody(startsAt))
+                .post(Endpoints.EVENTS)
+                .then().spec(Specs.status(HttpStatus.CREATED))
                 .extract().path("id");
     }
 
     int createTicketType(int eventId, int capacity) {
-        return json().body(ticketTypeBody("General admission", "150.00", capacity))
-                .post("/api/events/{eventId}/ticket-types", eventId)
-                .then().statusCode(201)
+        Map<String, Object> body = ticketTypeBody(TestData.text("ticket-type.name"),
+                TestData.text("ticket-type.price"), capacity);
+        return given().body(body)
+                .post(Endpoints.TICKET_TYPES, eventId)
+                .then().spec(Specs.status(HttpStatus.CREATED))
                 .extract().path("id");
     }
 
-    /** Creates an event one year ahead with one ticket type that has {@code capacity} places. */
     Sale openSale(int capacity) {
         int eventId = createEvent(nextYear());
         int ticketTypeId = createTicketType(eventId, capacity);
@@ -108,9 +119,9 @@ abstract class ApiTest {
     }
 
     Response claim(int eventId, String key, int ticketTypeId, String buyerName) {
-        return json().header(KEY_HEADER, key)
-                .body(claimBody(ticketTypeId, buyerName))
-                .post("/api/events/{eventId}/claims", eventId);
+        return given().header(KEY_HEADER, key)
+                .body(claimBody(ticketTypeId, buyerName, EMAIL))
+                .post(Endpoints.CLAIMS, eventId);
     }
 
     static int claimId(Response response) {
@@ -118,8 +129,8 @@ abstract class ApiTest {
     }
 
     int claimCount(int eventId) {
-        List<Object> claims = given().get("/api/events/{eventId}/claims", eventId)
-                .then().statusCode(200)
+        List<Object> claims = given().get(Endpoints.CLAIMS, eventId)
+                .then().spec(Specs.status(HttpStatus.OK))
                 .extract().path("_embedded.claims");
         // An event with no claims has no _embedded field, so the list is null
         if (claims == null) {
@@ -128,7 +139,6 @@ abstract class ApiTest {
         return claims.size();
     }
 
-    /** Sends every request from its own thread at the same time and returns the responses. */
     static List<Response> sendAtTheSameTime(List<Callable<Response>> requests)
             throws Exception {
         ExecutorService threads = Executors.newFixedThreadPool(requests.size());
@@ -143,25 +153,21 @@ abstract class ApiTest {
         }
     }
 
-    static int countStatus(List<Response> responses, int status) {
+    static int countStatus(List<Response> responses, HttpStatus status) {
         int count = 0;
         for (Response response : responses) {
-            if (response.statusCode() == status) {
+            if (response.statusCode() == status.value()) {
                 count++;
             }
         }
         return count;
     }
 
-    /** Checks the status, the message, and that the body matches the error schema. */
-    static void assertError(Response response, int status, String message) {
+    static void assertError(Response response, HttpStatus status, String message) {
         response.then()
-                .statusCode(status)
-                .body(matchesJsonSchemaInClasspath("schemas/error.json"))
-                .body("status", equalTo(status))
+                .spec(Specs.error(status))
                 .body("message", equalTo(message));
     }
 
-    /** The IDs of an event and of one ticket type on sale for it. */
     record Sale(int eventId, int ticketTypeId) {}
 }
