@@ -46,7 +46,7 @@ The contract under test is in these places:
 1. Every endpoint has at least one test that succeeds and one that fails as expected. The one
    exception is GET `/api/events`, which has no way to fail.
 2. The retry and sold-out tests below pass.
-3. GitHub Actions runs the tests with `mvn test` on every push and pull request, and a failing
+3. GitHub Actions runs the tests with `./mvnw test` on every push and pull request, and a failing
    test fails the build.
 4. Each run produces an Allure report.
 
@@ -242,24 +242,25 @@ Supporting test:
 | REST Assured JSON Schema Validator | Checks a response against a schema file with `matchesJsonSchemaInClasspath` |
 | Allure | Turns the results into a report with a page for each test. Added to `pom.xml` in a later task |
 | Checkstyle | Checks the style of the test code as well as the API code. A style error stops the build |
-| GitHub Actions | Runs `mvn test` on every push and pull request, and saves the Allure report |
+| GitHub Actions | Runs `./mvnw test` on every push and pull request, and saves the Allure report |
 | Postman and Newman | Explore the endpoints by hand, and run the same sanity checks from the command line |
 
 To run the tests on your machine:
 
-1. Run `mvn test`.
-2. Run `mvn allure:serve` to open the report in a browser.
+1. Run `./mvnw test`.
+2. Run `./mvnw allure:serve` to open the report in a browser.
 
 To run the Postman collection:
 
-1. Run `mvn spring-boot:run` to start the API on port 8080.
+1. Run `./mvnw spring-boot:run` to start the API on port 8080.
 2. Run `npx newman run postman/frontline-tickets.postman_collection.json -e postman/local.postman_environment.json`.
 
 The collection makes its own event one year ahead, so you can run it again on the same server.
 In the Postman app, import both files and run the collection folders in order.
 
-Use `mvn test`, not `mvn verify`. `mvn verify` also requires the tests to cover 100% of the API's
-code. These API tests check behaviour through HTTP and are not written to reach every line.
+Use `./mvnw test`, not `./mvnw verify`. `./mvnw verify` also requires the tests to cover 100% of
+the API's code. These API tests check behaviour through HTTP and are not written to reach
+every line.
 
 ## Deliverables
 

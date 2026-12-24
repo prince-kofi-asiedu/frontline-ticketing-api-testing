@@ -20,16 +20,17 @@ request and response DTOs with validation, and a global error handler. It stores
 
 ## Running it
 
-You need JDK 21 and Maven.
+You need JDK 21. The Maven wrapper (`mvnw`, or `mvnw.cmd` on Windows) downloads Maven 3.9.16
+on the first run.
 
 ```bash
-mvn spring-boot:run      # starts the API on http://localhost:8080
-mvn test                 # runs the tests
-mvn verify               # runs the tests and checks their coverage
+./mvnw spring-boot:run   # starts the API on http://localhost:8080
+./mvnw test              # runs the tests
+./mvnw verify            # runs the tests and checks their coverage
 ```
 
-`mvn verify` fails if the tests cover less than 100% of the instructions or branches. The coverage
-report is at `target/site/jacoco/index.html`.
+`./mvnw verify` fails if the tests cover less than 100% of the instructions or branches. The
+coverage report is at `target/site/jacoco/index.html`.
 
 All three commands check the code against `checkstyle.xml` first. A violation stops the build.
 
