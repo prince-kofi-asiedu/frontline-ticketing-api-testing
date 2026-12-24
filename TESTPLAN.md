@@ -1,0 +1,178 @@
+# Frontline Tickets API: test plan
+
+**Frontline Tickets API test plan** · Version 1.1 · Last updated: 24 Dec 2026 · Owner: Frontline Tickets QA
+
+## Introduction
+
+Frontline Tickets sells event tickets through a website. The website calls this API for every
+sale. The API lists events and their ticket types, and lets a buyer claim a ticket.
+
+Two rules matter most:
+
+- **Retry safety.** Each claim carries an `Idempotency-Key` header. If the website sends the same
+  claim again with the same key, the buyer gets the first ticket back, not a second one.
+- **Sold out.** When a ticket type has no places left, the API refuses the claim.
+
+No automated tests run against the API today. The last untested change let a retried request
+issue two tickets for one purchase. This plan describes the tests that run on every change and
+fail if either rule breaks.
+
+The contract under test is in these places:
+
+- `APIDesignNote.MD`: the claim endpoints, their status codes, and what happens when a request
+  arrives twice.
+- `README.md`: the list of endpoints and the sample data.
+- The OpenAPI description at `/swagger-ui.html` while the API is running.
+
+## Scope and objectives
+
+**In scope**
+
+- Claims: claim a ticket, list an event's claims, read one claim.
+- Events and ticket types: create, read, list, change and delete. The website uses them, and the
+  claim tests need them to set up data.
+- For each request: the status code, the `Location` header where there is one, the fields the
+  contract promises, and the error body.
+
+**Out of scope**
+
+- The website.
+- Logging in. The API has no login.
+- Speed and load testing.
+- Ticket tiers such as standard and VIP. They are not built yet.
+
+**Testing is done when**
+
+1. Every endpoint has at least one test that succeeds and one that fails as expected.
+2. The retry and sold-out tests below pass.
+3. GitHub Actions runs the tests with `mvn test` on every push and pull request, and a failing
+   test fails the build.
+4. Each run produces an Allure report.
+
+## Test approach
+
+- **Starting point.** The project has no tests yet. The test tools (JUnit 5, Spring Boot test
+  support and REST Assured) are already in `pom.xml`. The suite starts from an empty
+  `src/test/java` folder.
+- **Test through HTTP.** Each test class uses `@SpringBootTest` with a random port. That starts
+  the real API on a free port, and the test sends real HTTP requests to it with REST Assured, as
+  the website does. The tests never change the API's code.
+- **Three kinds of test.** A *positive* test checks that a correct request works. A *negative* test
+  checks that a wrong request is refused with the right error. An *edge* test checks a limit, such
+  as the last place in a ticket type.
+- **Each test makes its own data.** The API keeps its data in memory, and the sample events may
+  already have started. So each test creates its own event, starting one year in the future, and
+  its own ticket type. Tests do not depend on each other.
+- **Check the promised fields, not the whole response.** A test checks the status code and each
+  field the contract promises, one by one. It never compares the whole response body. When ticket
+  tiers add new fields, these tests keep passing.
+- **Error responses.** Every error test also checks that the body has `timestamp`, `status`,
+  `error`, `message` and `fields`.
+
+## Endpoints
+
+| Method | Path | Test cases |
+| --- | --- | --- |
+| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010 |
+| GET | `/api/events/{eventId}/claims` | TC-API-011 |
+| GET | `/api/events/{eventId}/claims/{id}` | TC-API-012, TC-API-013 |
+| POST | `/api/events` | TC-API-014, TC-API-015 |
+| GET | `/api/events` | TC-API-016 |
+| GET | `/api/events/{id}` | TC-API-017, TC-API-018 |
+| PUT | `/api/events/{id}` | TC-API-019 |
+| DELETE | `/api/events/{id}` | TC-API-020 |
+| POST | `/api/events/{eventId}/ticket-types` | TC-API-021, TC-API-022 |
+| GET | `/api/events/{eventId}/ticket-types` | TC-API-023 |
+| GET | `/api/events/{eventId}/ticket-types/{id}` | TC-API-024 |
+| PUT | `/api/events/{eventId}/ticket-types/{id}` | TC-API-025 |
+| DELETE | `/api/events/{eventId}/ticket-types/{id}` | TC-API-026 |
+
+## Test cases
+
+`E` is an event the test creates. `T` is a ticket type the test creates for `E`. `K1` and `K2` are
+two different idempotency keys.
+
+| ID | Endpoint | Test scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-API-001 | POST `/api/events/{E}/claims` | Claim a ticket | Positive | T has 2 places | Key K1, ticket type T, buyer Ama Mensah, ama@example.com | **201 Created**. `Location` points to the new claim. Body has `id`, `eventId`, `ticketTypeId`, `ticketTypeName`, `price`, `buyerName`, `claimedAt`. No `buyerEmail` or `idempotencyKey` |
+| TC-API-002 | POST `/api/events/{E}/claims` | Send the same claim again | Positive | K1 already claimed a ticket | Key K1, same body | **200 OK** with the same `id` as the first claim. Event E still has 1 claim |
+| TC-API-003 | POST `/api/events/{E}/claims` | Send the same claim again after the tickets sell out | Edge | K1 claimed the last place in T | Key K1, same body | **200 OK** with the first claim, not 409 |
+| TC-API-004 | POST `/api/events/{E}/claims` | Use the same key with a different buyer | Negative | K1 claimed a ticket for Ama Mensah | Key K1, buyer Kofi Boateng | **422 Unprocessable Content**. Event E still has 1 claim |
+| TC-API-005 | POST `/api/events/{E}/claims` | Buy a second ticket with a new key | Positive | K1 claimed a ticket, T has 2 places | Key K2, same body | **201 Created** with a new `id`. Event E has 2 claims |
+| TC-API-006 | POST `/api/events/{E}/claims` | Claim when the ticket type is sold out | Negative | T has 1 place, and K1 took it | Key K2 | **409 Conflict**, message "Ticket type {T} is sold out for event {E}". Event E still has 1 claim |
+| TC-API-007 | POST `/api/events/{E}/claims` | Claim for an event that has started | Negative | E started one hour ago | Key K1 | **409 Conflict**, message "Event {E} has already started, so ticket sales are closed" |
+| TC-API-008 | POST `/api/events/{E}/claims` | Claim without a key | Negative | T has places | No `Idempotency-Key` header | **400 Bad Request**, `fields.Idempotency-Key` is "is required" |
+| TC-API-009 | POST `/api/events/{E}/claims` | Claim with an empty body | Negative | T has places | Key K1, body `{}` | **400 Bad Request**, `fields` names `ticketTypeId`, `buyerName` and `buyerEmail` |
+| TC-API-010 | POST `/api/events/99999/claims` | Claim for an event that does not exist | Negative | No event 99999 | Key K1 | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-011 | GET `/api/events/{E}/claims` | List an event's claims | Positive | E has 2 claims | None | **200 OK**. `_embedded.claims` has 2 claims |
+| TC-API-012 | GET `/api/events/{E}/claims/{id}` | Read one claim | Positive | E has a claim | Claim ID in the path | **200 OK** with the same fields as TC-API-001 |
+| TC-API-013 | GET `/api/events/{E}/claims/99999` | Read a claim that does not exist | Negative | No claim 99999 | None | **404 Not Found**, message "Claim 99999 not found for event {E}" |
+| TC-API-014 | POST `/api/events` | Create an event | Positive | None | `name`, `venue`, `startsAt` one year ahead | **201 Created**. Body has `id`, `name`, `venue`, `startsAt` |
+| TC-API-015 | POST `/api/events` | Create an event without a name | Negative | None | `venue` and `startsAt` only | **400 Bad Request**, `fields` names `name` |
+| TC-API-016 | GET `/api/events` | List events | Positive | E exists | None | **200 OK**. The list contains E |
+| TC-API-017 | GET `/api/events/{E}` | Read an event | Positive | E exists | E in the path | **200 OK** with `id`, `name`, `venue`, `startsAt` |
+| TC-API-018 | GET `/api/events/99999` | Read an event that does not exist | Negative | No event 99999 | None | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-019 | PUT `/api/events/{E}` | Change an event | Positive | E exists | New `name`, `venue`, `startsAt` | **200 OK** with the new values |
+| TC-API-020 | DELETE `/api/events/{E}` | Delete an event | Positive | E exists | E in the path | **204 No Content**. A later GET returns 404 |
+| TC-API-021 | POST `/api/events/{E}/ticket-types` | Create a ticket type | Positive | E exists | `name` VIP, `price` 450.00, `capacity` 20 | **201 Created** with `id`, `eventId`, `name`, `price`, `capacity` |
+| TC-API-022 | POST `/api/events/{E}/ticket-types` | Create a ticket type with no places | Edge | E exists | `capacity` 0 | **400 Bad Request**, `fields` names `capacity` |
+| TC-API-023 | GET `/api/events/{E}/ticket-types` | List an event's ticket types | Positive | T exists | None | **200 OK**. The list contains T |
+| TC-API-024 | GET `/api/events/{E}/ticket-types/{T}` | Read a ticket type | Positive | T exists | T in the path | **200 OK** with `id`, `eventId`, `name`, `price`, `capacity` |
+| TC-API-025 | PUT `/api/events/{E}/ticket-types/{T}` | Change a ticket type | Positive | T exists | New `name`, `price`, `capacity` | **200 OK** with the new values |
+| TC-API-026 | DELETE `/api/events/{E}/ticket-types/{T}` | Delete a ticket type | Positive | T exists | T in the path | **204 No Content**. A later GET returns 404 |
+
+### Requests that arrive at the same moment
+
+A website can send a retry before the first request has finished. These two tests send many
+requests at once to check that both rules still hold.
+
+| ID | Endpoint | Test scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-API-027 | POST `/api/events/{E}/claims` | Send 10 copies of one claim at the same moment | Edge | T has 5 places | 10 requests, all with key K1 | One **201** and nine **200**, all with the same `id`. Event E has 1 claim |
+| TC-API-028 | POST `/api/events/{E}/claims` | 10 buyers try to claim 5 places at the same moment | Edge | T has 5 places | 10 requests, each with its own key | Five **201** and five **409**. Event E has 5 claims |
+
+### The tests that prove the two rules
+
+**A retried claim never issues a second ticket.**
+
+- TC-API-002, `ClaimRetryTest.sameKeyReturnsTheFirstTicket`. The second request gets `200` and the
+  first claim's `id`. The event still has one claim.
+- TC-API-027, `ClaimRetryTest.copiesSentAtTheSameMomentIssueOneTicket`. Ten copies sent together
+  produce one ticket.
+
+**A sold-out ticket type refuses new claims.**
+
+- TC-API-006, `SoldOutTest.claimForASoldOutTicketTypeIsRefused`. After the last place is taken, a
+  new claim gets `409` and the number of claims does not change.
+- TC-API-028, `SoldOutTest.buyersRacingForTheLastPlacesNeverOversell`. Ten buyers sent together for
+  five places get exactly five tickets.
+
+## Environment and tools
+
+| Tool | What it does here |
+| --- | --- |
+| JDK 21 and Maven | Build the API and run the tests |
+| Spring Boot test support | Starts the real API on a free port for each test class |
+| JUnit 5 | Runs the tests |
+| REST Assured | Sends the HTTP requests and checks the responses |
+| Allure | Turns the results into a report with a page for each test. Added to `pom.xml` in a later task |
+| Checkstyle | Checks the style of the test code as well as the API code. A style error stops the build |
+| GitHub Actions | Runs `mvn test` on every push and pull request, and saves the Allure report |
+
+To run the tests on your machine:
+
+1. Run `mvn test`.
+2. Run `mvn allure:serve` to open the report in a browser.
+
+Use `mvn test`, not `mvn verify`. `mvn verify` also requires the tests to cover 100% of the API's
+code. These API tests check behaviour through HTTP and are not written to reach every line.
+
+## Deliverables
+
+| Deliverable | Where |
+| --- | --- |
+| This test plan | `TESTPLAN.md` |
+| Automated tests | `src/test/java/com/frontline/tickets/` |
+| CI pipeline | `.github/workflows/api-tests.yml` |
+| Allure report | Saved with each GitHub Actions run |
+| Defect log | A GitHub issue for each bug the tests find |
