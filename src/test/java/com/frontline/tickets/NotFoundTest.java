@@ -13,7 +13,8 @@ class NotFoundTest extends ApiTest {
 
     private static final int CAPACITY = TestData.number("ticket-type.capacity");
 
-    @ParameterizedTest(name = "{0}: {1} {2} for an event that does not exist")
+    @ParameterizedTest(name = "{0}: {1} {2} for an event that does not exist",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/missing-event.csv", numLinesToSkip = 1)
     void eventThatDoesNotExist(String tcId, String method, String path) {
         Response response = given().request(method, path, MISSING_ID);
@@ -21,7 +22,8 @@ class NotFoundTest extends ApiTest {
                 TestData.message("message.event-not-found", MISSING_ID));
     }
 
-    @ParameterizedTest(name = "{0}: {1} {2} that does not exist")
+    @ParameterizedTest(name = "{0}: {1} {2} that does not exist",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/missing-under-event.csv", numLinesToSkip = 1)
     void itemThatDoesNotExist(String tcId, String method, String path, String messageKey) {
         int eventId = createEvent(nextYear());

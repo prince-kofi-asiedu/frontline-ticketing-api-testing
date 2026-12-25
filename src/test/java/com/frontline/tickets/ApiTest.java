@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
+import io.qameta.allure.Allure;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import java.time.LocalDateTime;
@@ -19,6 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestInfo;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
@@ -40,8 +42,16 @@ abstract class ApiTest {
 
     @BeforeEach
     void pointRestAssuredAtTheApi() {
+        // A new RequestSpecBuilder copies the last test's spec, filters included
+        RestAssured.reset();
         RestAssured.requestSpecification = Specs.request(port);
         RestAssured.enableLoggingOfRequestAndResponseIfValidationFails();
+    }
+
+    // Allure puts the method name in front of each CSV row's name. Use the row's own name.
+    @BeforeEach
+    void nameTheReportEntry(TestInfo test) {
+        Allure.getLifecycle().updateTest(result -> result.setName(test.getDisplayName()));
     }
 
     static LocalDateTime nextYear() {

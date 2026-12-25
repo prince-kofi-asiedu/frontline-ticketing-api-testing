@@ -38,7 +38,8 @@ class TicketTypeApiTest extends ApiTest {
                 .body("capacity", equalTo(TestData.number("vip.capacity")));
     }
 
-    @ParameterizedTest(name = "{0}: {1} an invalid ticket type. {3}")
+    @ParameterizedTest(name = "{0}: {1} an invalid ticket type. {3}",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/invalid-ticket-types.csv", numLinesToSkip = 1)
     void sendAnInvalidTicketType(String tcId, String method, String path, String scenario,
             String name, String price, Integer capacity, String field) {
