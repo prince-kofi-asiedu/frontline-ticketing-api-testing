@@ -46,8 +46,8 @@ The contract under test is in these places:
 1. Every endpoint has at least one test that succeeds and one that fails as expected. The one
    exception is GET `/api/events`, which has no way to fail.
 2. The retry and sold-out tests below pass.
-3. GitHub Actions runs the tests with `./mvnw test` on every push and pull request, and a failing
-   test fails the build.
+3. GitHub Actions runs the tests with `./mvnw verify` in a Docker container on every push, and a
+   failing test fails the build.
 4. Each run produces an Allure report.
 
 ## Test approach
@@ -103,7 +103,7 @@ The contract under test is in these places:
 
 | Method | Path | Test cases |
 | --- | --- | --- |
-| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010, TC-API-027 to TC-API-034, TC-API-045, TC-API-050, TC-API-055 |
+| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010, TC-API-027 to TC-API-034, TC-API-045, TC-API-050, TC-API-055, TC-API-062, TC-API-063 |
 | GET | `/api/events/{eventId}/claims` | TC-API-011, TC-API-035, TC-API-046, TC-API-056 |
 | GET | `/api/events/{eventId}/claims/{id}` | TC-API-012, TC-API-013, TC-API-051, TC-API-056, TC-API-059 |
 | POST | `/api/events` | TC-API-014, TC-API-015, TC-API-042, TC-API-055 |
@@ -170,6 +170,8 @@ These cases come from `APIDesignNote.MD`. Each one checks a single status code o
 | TC-API-029 | POST `/api/events/{E}/claims` | Claim with a blank key | Negative | T has places | `Idempotency-Key` is three spaces | **400 Bad Request**, `fields.Idempotency-Key` is "must not be blank" |
 | TC-API-030 | POST `/api/events/{E}/claims` | Claim a ticket type that does not exist | Negative | No ticket type 99999 | Key K1, ticket type 99999 | **404 Not Found**, message "Ticket type 99999 not found for event {E}" |
 | TC-API-031 | POST `/api/events/{E2}/claims` | Use the same key for a different event | Negative | K1 claimed a ticket for event E. E2 is a second event | Key K1, same body | **422 Unprocessable Content**. E2 has no claims |
+| TC-API-062 | POST `/api/events/{E}/claims` | Use the same key with a different ticket type | Negative | K1 claimed a ticket of type T. E has a second ticket type T2 | Key K1, ticket type T2 | **422 Unprocessable Content**. Event E still has 1 claim |
+| TC-API-063 | POST `/api/events/{E}/claims` | Use the same key with a different email | Negative | K1 claimed a ticket for ama@example.com | Key K1, email kofi@example.com | **422 Unprocessable Content**. Event E still has 1 claim |
 | TC-API-032 | POST `/api/events/{E}/claims` | Send the same claim again after the event is deleted | Edge | K1 claimed a ticket, then E was deleted | Key K1, same body | **200 OK** with the first claim's `id` |
 | TC-API-033 | POST `/api/events/{E}/claims` | Send the same claim again after the event has started | Edge | K1 claimed a ticket, then a PUT moved E's `startsAt` to one hour ago | Key K1, same body | **200 OK** with the first claim's `id`, not 409 |
 | TC-API-034 | POST `/api/events/abc/claims` | Claim with an event ID that is not a number | Negative | None | Key K1 | **400 Bad Request**, `fields.eventId` is "has an invalid value" |
@@ -286,14 +288,15 @@ Supporting test:
 | JUnit 5 | Runs the tests |
 | REST Assured | Sends the HTTP requests and checks the responses |
 | REST Assured JSON Schema Validator | Checks a response against a schema file with `matchesJsonSchemaInClasspath` |
-| Allure | Turns the results into a report with a page for each test. Added to `pom.xml` in a later task |
+| Allure | Turns the results into a report with a page for each test, with every request and response attached |
 | Checkstyle | Checks the style of the test code as well as the API code. A style error stops the build |
-| GitHub Actions | Runs `./mvnw test` on every push and pull request, and saves the Allure report |
+| Docker | Runs the whole suite in a container, so it runs the same way on any machine |
+| GitHub Actions | Runs the container on every push, and saves the results |
 | Postman and Newman | Explore the endpoints by hand, and run the same sanity checks from the command line |
 
 To run the tests on your machine:
 
-1. Run `./mvnw test`.
+1. Run `./mvnw verify`.
 2. Run `./mvnw allure:serve` to open the report in a browser.
 
 To run the Postman collection:
@@ -310,9 +313,68 @@ reused key. The CSV rows are not repeated in Postman. The collection makes its o
 ahead, so you can run it again on the same server. In the Postman app, import both files and run
 the collection folders in order.
 
-Use `./mvnw test`, not `./mvnw verify`. `./mvnw verify` also requires the tests to cover 100% of
-the API's code. These API tests check behaviour through HTTP and are not written to reach
-every line.
+`./mvnw verify` also requires the tests to cover 100% of the API's code. `TicketsApiApplication`
+is left out of that count, because the tests start the API through Spring and never call its
+`main` method. Use `./mvnw test` to run the tests without the coverage check.
+
+## Pipeline
+
+`.github/workflows/api-tests.yml` runs on every push to any branch. It does four things:
+
+1. It builds the test image from `Dockerfile`.
+2. It runs the image. The container runs `./mvnw verify`, then builds the Allure report, and exits
+   with the result of `verify`. A failed test, a Checkstyle error or a drop in coverage fails the
+   run.
+3. It uploads the results as an artifact called `test-results`, even when the run fails. GitHub
+   keeps it for 14 days.
+4. On a push to `main`, it also publishes the Allure report to GitHub Pages. This happens even
+   when tests fail, so the page shows what broke. Pushes to other branches only save the
+   artifact. See [The report on GitHub Pages](#the-report-on-github-pages).
+
+The artifact has four folders:
+
+| Folder | What it holds |
+| --- | --- |
+| `allure-report` | The Allure report. Open `index.html` in a browser. It is one file, so it opens without a server |
+| `allure-results` | The raw Allure results, to build the report again or compare runs |
+| `surefire-reports` | Maven's own XML and text results for each test class |
+| `jacoco` | The coverage report. Open `index.html` |
+
+To run the same container on your machine:
+
+```bash
+docker build -t frontline-tests .
+docker run --name suite frontline-tests
+docker cp suite:/suite/target/allure-report ./allure-report
+docker rm suite
+```
+
+### The report on GitHub Pages
+
+The Allure report for the latest push to `main` is at
+https://prince-kofi-asiedu.github.io/frontline-ticketing-api-testing/.
+Each push to `main` replaces it.
+
+How the report gets there:
+
+1. The `test` job saves `allure-report` as a Pages artifact with `actions/upload-pages-artifact`.
+   It does this only on `main`, and only if the report exists.
+2. The `publish-report` job deploys that artifact with `actions/deploy-pages`.
+3. The run page shows the report's link next to the `publish-report` job.
+
+Before the first publish, turn on Pages once. In the repo, go to **Settings > Pages > Build and
+deployment > Source** and choose **GitHub Actions**.
+
+If the page does not update:
+
+| What you see | Why |
+| --- | --- |
+| `publish-report` fails with "Pages not enabled" | Pages is not turned on. Do the setting above |
+| `publish-report` is skipped | The push was not to `main`, or the build stopped before the report existed |
+| The page shows an old report | Your browser kept a copy. Reload the page |
+
+Anyone can open the page. It holds only test data, such as made-up buyers and `example.com`
+emails. Allure 3 also puts a Google Analytics tag in the report.
 
 ## Deliverables
 
@@ -321,6 +383,7 @@ every line.
 | This test plan | `TESTPLAN.md` |
 | Automated tests | `src/test/java/com/frontline/tickets/` |
 | Postman collection | `postman/frontline-tickets.postman_collection.json` and `postman/local.postman_environment.json` |
+| Test container | `Dockerfile` |
 | CI pipeline | `.github/workflows/api-tests.yml` |
-| Allure report | Saved with each GitHub Actions run |
+| Allure report | https://prince-kofi-asiedu.github.io/frontline-ticketing-api-testing/ for `main`, and the `test-results` artifact of each GitHub Actions run |
 | Defect log | A GitHub issue for each bug the tests find |
