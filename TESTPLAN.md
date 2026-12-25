@@ -55,11 +55,16 @@ The contract under test is in these places:
 - **Where the tests are.** The tests are in `src/test/java/com/frontline/tickets/`. `ApiTest` is
   the parent of every test class. It starts the API and has the helpers that create events,
   ticket types and claims. `EventApiTest`, `TicketTypeApiTest` and `ClaimApiTest` test one group
-  of endpoints each. `NotFoundTest` asks for things that do not exist. `ClaimRetryTest` and
-  `SoldOutTest` prove the two rules. `ResponseSchemaTest` checks responses against JSON schemas.
+  of endpoints each. `NotFoundTest` asks for things that do not exist. `InvalidInputTest` sends
+  bodies that are not JSON and IDs that are not numbers. `LinksTest` checks the links in each
+  response. `HalListTest` asks for the lists as HAL. `ClaimRetryTest` and `SoldOutTest` prove the
+  two rules. `ResponseSchemaTest` checks responses against JSON schemas.
 - **Shared settings.** `Specs` builds the shared request settings with `RequestSpecBuilder`: the
   port and the JSON content type. It also builds the expected responses with
-  `ResponseSpecBuilder`: a status code, or an error with its status code and schema. Tests name a
+  `ResponseSpecBuilder`. `Specs.event`, `Specs.ticketType` and `Specs.claim` check the status
+  code, the `Content-Type` header (`application/hal+json`), the body's schema and its `self` link
+  in one step. `Specs.plainList` and `Specs.halList` do the same for lists, and `Specs.error`
+  checks an error's status code, `Content-Type` (`application/json`) and schema. Tests name a
   status with Spring's `HttpStatus`, such as `HttpStatus.NOT_FOUND`. `Endpoints` has every path.
 - **Test data.** The tests type no names, prices, IDs or messages. `TestData` reads them from
   `src/test/resources/test-data.properties`. To change a value, such as the buyer's name or the
@@ -78,8 +83,9 @@ The contract under test is in these places:
 - **Each test makes its own data.** The API keeps its data in memory, and the sample events may
   already have started. So each test creates its own event, starting one year in the future, and
   its own ticket type. Tests do not depend on each other.
-- **Check the promised fields, not the whole response.** A test checks the status code and each
-  field the contract promises, one by one. It never compares the whole response body. When ticket
+- **Check the promised fields, not the whole response.** A test checks the status code, the
+  headers the contract promises, the body's schema, and each field the contract promises, one by
+  one. It never compares the whole response body. When ticket
   tiers add new fields, these tests keep passing.
 - **Error responses.** Every error test also checks that the body matches the error schema. The
   body must have `timestamp`, `status`, `error`, `message` and `fields`.
@@ -88,24 +94,28 @@ The contract under test is in these places:
   tests check them with `matchesJsonSchemaInClasspath`. No schema forbids extra fields, so new
   fields such as ticket tiers do not break them. The claim schema does forbid `buyerEmail` and
   `idempotencyKey`, because anyone can read a claim.
+- **Which contract.** The OpenAPI document the API serves at `/v3/api-docs` gives the field names
+  and types. It does not list the status codes, the error body or the links, so those come from
+  `README.md` and `APIDesignNote.MD`. The schemas combine both sources. The tests do not validate
+  against `/v3/api-docs` directly, for the reasons in "Known contract gaps".
 
 ## Endpoints
 
 | Method | Path | Test cases |
 | --- | --- | --- |
-| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010, TC-API-027 to TC-API-034, TC-API-045 |
-| GET | `/api/events/{eventId}/claims` | TC-API-011, TC-API-035, TC-API-046 |
-| GET | `/api/events/{eventId}/claims/{id}` | TC-API-012, TC-API-013 |
-| POST | `/api/events` | TC-API-014, TC-API-015, TC-API-042 |
-| GET | `/api/events` | TC-API-016, TC-API-043 |
-| GET | `/api/events/{id}` | TC-API-017, TC-API-018, TC-API-047 |
-| PUT | `/api/events/{id}` | TC-API-019, TC-API-036 |
-| DELETE | `/api/events/{id}` | TC-API-020, TC-API-037 |
-| POST | `/api/events/{eventId}/ticket-types` | TC-API-021, TC-API-022 |
-| GET | `/api/events/{eventId}/ticket-types` | TC-API-023, TC-API-038 |
-| GET | `/api/events/{eventId}/ticket-types/{id}` | TC-API-024, TC-API-039, TC-API-044 |
-| PUT | `/api/events/{eventId}/ticket-types/{id}` | TC-API-025, TC-API-040 |
-| DELETE | `/api/events/{eventId}/ticket-types/{id}` | TC-API-026, TC-API-041 |
+| POST | `/api/events/{eventId}/claims` | TC-API-001 to TC-API-010, TC-API-027 to TC-API-034, TC-API-045, TC-API-050, TC-API-055 |
+| GET | `/api/events/{eventId}/claims` | TC-API-011, TC-API-035, TC-API-046, TC-API-056 |
+| GET | `/api/events/{eventId}/claims/{id}` | TC-API-012, TC-API-013, TC-API-051, TC-API-056, TC-API-059 |
+| POST | `/api/events` | TC-API-014, TC-API-015, TC-API-042, TC-API-055 |
+| GET | `/api/events` | TC-API-016, TC-API-043, TC-API-060 |
+| GET | `/api/events/{id}` | TC-API-017, TC-API-018, TC-API-047, TC-API-048, TC-API-051, TC-API-052, TC-API-056 |
+| PUT | `/api/events/{id}` | TC-API-019, TC-API-036, TC-API-053, TC-API-055, TC-API-056 |
+| DELETE | `/api/events/{id}` | TC-API-020, TC-API-037, TC-API-056 |
+| POST | `/api/events/{eventId}/ticket-types` | TC-API-021, TC-API-022, TC-API-055, TC-API-056, TC-API-057 |
+| GET | `/api/events/{eventId}/ticket-types` | TC-API-023, TC-API-038, TC-API-056, TC-API-061 |
+| GET | `/api/events/{eventId}/ticket-types/{id}` | TC-API-024, TC-API-039, TC-API-044, TC-API-049, TC-API-051, TC-API-052, TC-API-056, TC-API-058 |
+| PUT | `/api/events/{eventId}/ticket-types/{id}` | TC-API-025, TC-API-040, TC-API-054, TC-API-055, TC-API-056 |
+| DELETE | `/api/events/{eventId}/ticket-types/{id}` | TC-API-026, TC-API-041, TC-API-056 |
 
 ## Test cases
 
@@ -186,8 +196,10 @@ after the first one in each file add cases that the tables above do not list.
 | ID | File | Rows |
 | --- | --- | --- |
 | TC-API-009 | `invalid-claims.csv` | Empty body, an email that is not an email address, a blank buyer name |
-| TC-API-015 | `invalid-events.csv` | No name, a blank name, no venue, no start time |
-| TC-API-022 | `invalid-ticket-types.csv` | No places, a negative price, no name |
+| TC-API-015, TC-API-053 | `invalid-events.csv` | No name, a blank name, no venue, no start time. Once for POST and once for PUT |
+| TC-API-022, TC-API-054 | `invalid-ticket-types.csv` | No places, a negative price, no name. Once for POST and once for PUT |
+| TC-API-055 | `malformed-bodies.csv` | POST and PUT of an event and a ticket type, and POST of a claim |
+| TC-API-056 | `non-numeric-ids.csv` | Every GET, PUT and DELETE path, and POST of a ticket type |
 | TC-API-013, TC-API-039, TC-API-041 | `missing-under-event.csv` | One row each |
 | TC-API-018, TC-API-035, TC-API-037, TC-API-038 | `missing-event.csv` | One row each |
 
@@ -206,6 +218,40 @@ Each of these tests sends one request and checks the response against one schema
 | TC-API-045 | POST `/api/events/{E}/claims` | A new claim matches the claim schema | Positive | T has places | Key K1 | **201 Created**. Body matches `claim.json` |
 | TC-API-046 | GET `/api/events/{E}/claims` | The list of claims matches the claim list schema | Positive | E has a claim | None | **200 OK**. Body matches `claim-list.json` |
 | TC-API-047 | GET `/api/events/99999` | An error matches the error schema | Negative | No event 99999 | None | **404 Not Found**. Body matches `error.json` |
+
+### Links, wrong input and HAL lists
+
+Every positive test above also checks the `Content-Type` header and that the body has a `self`
+link. These cases check the other links, the inputs the tables above miss, and the HAL lists.
+
+| ID | Endpoint | Test scenario | Type | Precondition | Request data | Expected result |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-API-048 | GET `/api/events/{E}` | An event on sale has every link | Positive | T has places | None | **200 OK**. Links `self`, `events`, `ticket-types` and `claim-ticket` |
+| TC-API-049 | GET `/api/events/{E}/ticket-types/{T}` | A ticket type on sale has every link | Positive | T has places | None | **200 OK**. Links `self`, `event`, `ticket-types` and `claim-ticket` |
+| TC-API-050 | POST `/api/events/{E}/claims` | A claim on an open sale has every link | Positive | T has places | Key K1 | **201 Created**. Links `self`, `claim-ticket` and `ticket-types` |
+| TC-API-051 | GET event, ticket type and claim | Nothing offers `claim-ticket` after the last place is taken | Edge | T had 1 place, and K1 took it | None | **200 OK**. No `claim-ticket` link on E, T or the claim |
+| TC-API-052 | GET event and ticket type | Nothing offers `claim-ticket` once the event has started | Edge | E started one hour ago | None | **200 OK**. No `claim-ticket` link on E or T |
+| TC-API-053 | PUT `/api/events/{E}` | Change an event to invalid values | Negative | E exists | Rows of `invalid-events.csv` | **400 Bad Request**, `fields` names the wrong field |
+| TC-API-054 | PUT `/api/events/{E}/ticket-types/{T}` | Change a ticket type to invalid values | Negative | T exists | Rows of `invalid-ticket-types.csv` | **400 Bad Request**, `fields` names the wrong field |
+| TC-API-055 | Every POST and PUT | Send a body that is not JSON | Negative | E and T exist | `{not json` | **400 Bad Request**, message "Request body is missing or cannot be read", `fields` empty |
+| TC-API-056 | Every path with an ID | Send an ID that is not a number | Negative | E exists | `abc` as the ID | **400 Bad Request**, `fields.{name}` is "has an invalid value" |
+| TC-API-057 | POST `/api/events/99999/ticket-types` | Create a ticket type for an event that does not exist | Negative | No event 99999 | Valid `name`, `price`, `capacity` | **404 Not Found**, message "Event 99999 not found" |
+| TC-API-058 | GET `/api/events/{E2}/ticket-types/{T}` | Read a ticket type through an event it does not belong to | Negative | T belongs to E, E2 is a second event | None | **404 Not Found**, message "Ticket type {T} not found for event {E2}" |
+| TC-API-059 | GET `/api/events/{E2}/claims/{C}` | Read a claim through an event it does not belong to | Negative | Claim C belongs to E, E2 is a second event | None | **404 Not Found**, message "Claim {C} not found for event {E2}" |
+| TC-API-060 | GET `/api/events` with `Accept: application/hal+json` | List events as HAL | Positive | E exists | None | **200 OK**, `application/hal+json`. Body matches `event-hal-list.json` and contains E |
+| TC-API-061 | GET `/api/events/{E}/ticket-types` with `Accept: application/hal+json` | List ticket types as HAL | Positive | T exists | None | **200 OK**, `application/hal+json`. Body matches `ticket-type-hal-list.json`, contains T, and links to E |
+
+### Known contract gaps
+
+The OpenAPI document at `/v3/api-docs` (OpenAPI 3.1.0, generated by springdoc) does not match
+what the API sends. These are gaps in the document, not in the API. Each one is a reason the tests
+check the repo's schemas instead of the document.
+
+1. Every operation lists only `200`. The document does not mention `201`, `204`, `400`, `404`,
+   `409` or `422`, and has no schema for the error body.
+2. `startsAt` is declared `format: date-time`, but the API sends a local time with no offset, such
+   as `2027-01-23T09:00:00`. A strict `date-time` check refuses it.
+3. No response schema marks any field as required, so an empty object would pass.
 
 ### The tests that prove the two rules
 
@@ -255,8 +301,14 @@ To run the Postman collection:
 1. Run `./mvnw spring-boot:run` to start the API on port 8080.
 2. Run `npx newman run postman/frontline-tickets.postman_collection.json -e postman/local.postman_environment.json`.
 
-The collection makes its own event one year ahead, so you can run it again on the same server.
-In the Postman app, import both files and run the collection folders in order.
+The collection sends 38 requests and makes 159 checks. Like the REST Assured tests, each
+request checks the status code, the `Content-Type` header, the body against the same JSON schemas
+(copied into the collection's variables), and the links. It covers the happy path of every
+endpoint and one request for each kind of error: invalid values on POST and PUT, a body that is
+not JSON, an ID that is not a number, things that do not exist, a sold-out ticket type, and a
+reused key. The CSV rows are not repeated in Postman. The collection makes its own events one year
+ahead, so you can run it again on the same server. In the Postman app, import both files and run
+the collection folders in order.
 
 Use `./mvnw test`, not `./mvnw verify`. `./mvnw verify` also requires the tests to cover 100% of
 the API's code. These API tests check behaviour through HTTP and are not written to reach
