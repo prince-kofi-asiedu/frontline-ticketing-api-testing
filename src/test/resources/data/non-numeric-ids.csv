@@ -1,0 +1,11 @@
+tcId,method,path,field
+TC-API-056,GET,/api/events/{eventId},id
+TC-API-056,PUT,/api/events/{eventId},id
+TC-API-056,DELETE,/api/events/{eventId},id
+TC-API-056,GET,/api/events/{eventId}/ticket-types,eventId
+TC-API-056,POST,/api/events/{eventId}/ticket-types,eventId
+TC-API-056,GET,/api/events/{eventId}/claims,eventId
+TC-API-056,GET,/api/events/{eventId}/ticket-types/{id},id
+TC-API-056,PUT,/api/events/{eventId}/ticket-types/{id},id
+TC-API-056,DELETE,/api/events/{eventId}/ticket-types/{id},id
+TC-API-056,GET,/api/events/{eventId}/claims/{id},id

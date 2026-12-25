@@ -35,13 +35,14 @@ class EventApiTest extends ApiTest {
                 .body("startsAt", equalTo(startsAt.toString()));
     }
 
-    @ParameterizedTest(name = "{0}: Create an event. {1}")
+    @ParameterizedTest(name = "{0}: {1} an invalid event. {3}")
     @CsvFileSource(resources = "/data/invalid-events.csv", numLinesToSkip = 1)
-    void createAnInvalidEvent(String tcId, String scenario, String name, String venue,
-            boolean hasStart, String field) {
+    void sendAnInvalidEvent(String tcId, String method, String path, String scenario,
+            String name, String venue, boolean hasStart, String field) {
         LocalDateTime startsAt = hasStart ? nextYear() : null;
+        String filledPath = Endpoints.fill(path, createEvent(nextYear()));
         Response response = given().body(eventBody(name, venue, startsAt))
-                .post(Endpoints.EVENTS);
+                .request(method, filledPath);
         assertError(response, HttpStatus.BAD_REQUEST, TestData.text("message.invalid-request"));
         response.then().body("fields", hasKey(field));
     }

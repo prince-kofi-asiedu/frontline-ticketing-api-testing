@@ -1,4 +1,7 @@
-tcId,scenario,name,price,capacity,field
-TC-API-022,No places,VIP,450.00,0,capacity
-TC-API-022,Negative price,VIP,-1.00,20,price
-TC-API-022,No name,,450.00,20,name
+tcId,method,path,scenario,name,price,capacity,field
+TC-API-022,POST,/api/events/{eventId}/ticket-types,No places,VIP,450.00,0,capacity
+TC-API-022,POST,/api/events/{eventId}/ticket-types,Negative price,VIP,-1.00,20,price
+TC-API-022,POST,/api/events/{eventId}/ticket-types,No name,,450.00,20,name
+TC-API-054,PUT,/api/events/{eventId}/ticket-types/{id},No places,VIP,450.00,0,capacity
+TC-API-054,PUT,/api/events/{eventId}/ticket-types/{id},Negative price,VIP,-1.00,20,price
+TC-API-054,PUT,/api/events/{eventId}/ticket-types/{id},No name,,450.00,20,name

@@ -38,13 +38,14 @@ class TicketTypeApiTest extends ApiTest {
                 .body("capacity", equalTo(TestData.number("vip.capacity")));
     }
 
-    @ParameterizedTest(name = "{0}: Create a ticket type. {1}")
+    @ParameterizedTest(name = "{0}: {1} an invalid ticket type. {3}")
     @CsvFileSource(resources = "/data/invalid-ticket-types.csv", numLinesToSkip = 1)
-    void createAnInvalidTicketType(String tcId, String scenario, String name, String price,
-            Integer capacity, String field) {
-        int eventId = createEvent(nextYear());
+    void sendAnInvalidTicketType(String tcId, String method, String path, String scenario,
+            String name, String price, Integer capacity, String field) {
+        Sale sale = openSale(CAPACITY);
+        String filledPath = Endpoints.fill(path, sale.eventId(), sale.ticketTypeId());
         Response response = given().body(ticketTypeBody(name, price, capacity))
-                .post(Endpoints.TICKET_TYPES, eventId);
+                .request(method, filledPath);
         assertError(response, HttpStatus.BAD_REQUEST, TestData.text("message.invalid-request"));
         response.then().body("fields", hasKey(field));
     }
