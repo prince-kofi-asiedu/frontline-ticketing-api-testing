@@ -1,0 +1,31 @@
+name: Tests
+
+on: push
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the test image
+        run: docker build -t frontline-tests .
+
+      - name: Run the tests
+        run: docker run --name suite frontline-tests
+
+      - name: Copy the results out of the container
+        if: always()
+        run: |
+          mkdir -p results
+          for dir in allure-report allure-results surefire-reports site/jacoco; do
+            docker cp "suite:/suite/target/$dir" "results/$(basename "$dir")" || true
+          done
+
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: results/
+          retention-days: 14
