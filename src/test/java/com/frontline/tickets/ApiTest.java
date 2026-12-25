@@ -40,6 +40,8 @@ abstract class ApiTest {
 
     @BeforeEach
     void pointRestAssuredAtTheApi() {
+        // A new RequestSpecBuilder copies the last test's spec, filters included
+        RestAssured.reset();
         RestAssured.requestSpecification = Specs.request(port);
         RestAssured.enableLoggingOfRequestAndResponseIfValidationFails();
     }
