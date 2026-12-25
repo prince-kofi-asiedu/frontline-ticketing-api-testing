@@ -109,6 +109,10 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <!-- Tests start the app through Spring, so main() never runs -->
+                            <excludes>
+                                <exclude>com/frontline/tickets/TicketsApiApplication.class</exclude>
+                            </excludes>
                             <rules>
                                 <rule>
                                     <limits>
