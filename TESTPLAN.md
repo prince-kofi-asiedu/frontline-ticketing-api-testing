@@ -349,6 +349,24 @@ docker cp suite:/suite/target/allure-report ./allure-report
 docker rm suite
 ```
 
+### Reading the Allure report
+
+- The overview gives the number of tests that passed and failed.
+- Each test's name starts with its ID from this plan, such as
+  `TC-API-015: POST an invalid event. No name`. A row from a CSV file has its own entry.
+- Each test shows passed or failed.
+- A failed test shows the check that failed, with the expected and actual values, and the stack
+  trace. For example, this is what TC-API-006 shows when the expected message has a typo:
+
+  ```
+  JSON path message doesn't match.
+  Expected: Ticket TYPE 17 is sold out for event 35
+    Actual: Ticket type 17 is sold out for event 35
+  ```
+
+- Each test lists every request it sent as an "HTTP exchange" step, with the request and the
+  response attached. A failure shows exactly what was sent and what came back.
+
 ### The report on GitHub Pages
 
 The Allure report for the latest push to `main` is at
