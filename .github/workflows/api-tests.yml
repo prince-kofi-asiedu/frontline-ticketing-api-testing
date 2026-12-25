@@ -1,0 +1,61 @@
+name: Tests
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      report: ${{ steps.pages.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the test image
+        run: docker build -t frontline-tests .
+
+      - name: Run the tests
+        run: docker run --name suite frontline-tests
+
+      - name: Copy the results out of the container
+        if: always()
+        run: |
+          mkdir -p results
+          for dir in allure-report allure-results surefire-reports site/jacoco; do
+            docker cp "suite:/suite/target/$dir" "results/$(basename "$dir")" || true
+          done
+
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: results/
+          retention-days: 14
+
+      - name: Save the report for GitHub Pages
+        id: pages
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('results/allure-report/index.html') != ''
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: results/allure-report
+
+  publish-report:
+    needs: test
+    if: always() && needs.test.outputs.report == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish the Allure report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

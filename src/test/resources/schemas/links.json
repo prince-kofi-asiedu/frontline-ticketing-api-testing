@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "The _links field of a single event, ticket type or claim. Every one has a self link, and any other link must have an href.",
+  "type": "object",
+  "required": [
+    "_links"
+  ],
+  "properties": {
+    "_links": {
+      "type": "object",
+      "required": [
+        "self"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "href"
+        ],
+        "properties": {
+          "href": {
+            "type": "string"
+          }
+        }
+      },
+      "properties": {
+        "self": {
+          "type": "object",
+          "required": [
+            "href"
+          ],
+          "properties": {
+            "href": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

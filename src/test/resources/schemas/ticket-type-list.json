@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "The plain list of an event's ticket types. Each item must match ticket-type.json.",
+  "type": "array",
+  "items": {
+    "$ref": "ticket-type.json"
+  }
+}

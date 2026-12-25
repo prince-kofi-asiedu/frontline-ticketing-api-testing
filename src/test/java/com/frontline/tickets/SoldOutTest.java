@@ -19,7 +19,7 @@ class SoldOutTest extends ApiTest {
     @DisplayName("TC-API-006: Claim when the ticket type is sold out")
     void claimForASoldOutTicketTypeIsRefused() {
         Sale sale = openSale(TestData.number("last-place.capacity"));
-        claim(sale, newKey(), BUYER).then().spec(Specs.status(HttpStatus.CREATED));
+        claim(sale, newKey(), BUYER).then().spec(Specs.claim(HttpStatus.CREATED));
         String message = TestData.message("message.sold-out",
                 sale.ticketTypeId(), sale.eventId());
         assertError(claim(sale, newKey(), BUYER), HttpStatus.CONFLICT, message);

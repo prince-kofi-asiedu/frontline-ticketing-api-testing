@@ -1,6 +1,7 @@
 package com.frontline.tickets;
 
 import static io.restassured.RestAssured.given;
+import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -27,21 +28,22 @@ class EventApiTest extends ApiTest {
         Response response = given().body(eventBody(startsAt)).post(Endpoints.EVENTS);
         int eventId = response.path("id");
         response.then()
-                .spec(Specs.status(HttpStatus.CREATED))
+                .spec(Specs.event(HttpStatus.CREATED))
                 .header("Location", endsWith(Endpoints.fill(Endpoints.EVENT, eventId)))
                 .body("id", notNullValue())
                 .body("name", equalTo(NAME))
                 .body("venue", equalTo(VENUE))
-                .body("startsAt", equalTo(startsAt.toString()));
+                .body("startsAt", equalTo(startsAt.format(ISO_LOCAL_DATE_TIME)));
     }
 
-    @ParameterizedTest(name = "{0}: Create an event. {1}")
+    @ParameterizedTest(name = "{0}: {1} an invalid event. {3}")
     @CsvFileSource(resources = "/data/invalid-events.csv", numLinesToSkip = 1)
-    void createAnInvalidEvent(String tcId, String scenario, String name, String venue,
-            boolean hasStart, String field) {
+    void sendAnInvalidEvent(String tcId, String method, String path, String scenario,
+            String name, String venue, boolean hasStart, String field) {
         LocalDateTime startsAt = hasStart ? nextYear() : null;
+        String filledPath = Endpoints.fill(path, createEvent(nextYear()));
         Response response = given().body(eventBody(name, venue, startsAt))
-                .post(Endpoints.EVENTS);
+                .request(method, filledPath);
         assertError(response, HttpStatus.BAD_REQUEST, TestData.text("message.invalid-request"));
         response.then().body("fields", hasKey(field));
     }
@@ -52,7 +54,7 @@ class EventApiTest extends ApiTest {
         int eventId = createEvent(nextYear());
         given().get(Endpoints.EVENTS)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.plainList("schemas/event-list.json"))
                 .body("id", hasItem(eventId));
     }
 
@@ -63,11 +65,11 @@ class EventApiTest extends ApiTest {
         int eventId = createEvent(startsAt);
         given().get(Endpoints.EVENT, eventId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.event(HttpStatus.OK))
                 .body("id", equalTo(eventId))
                 .body("name", equalTo(NAME))
                 .body("venue", equalTo(VENUE))
-                .body("startsAt", equalTo(startsAt.toString()));
+                .body("startsAt", equalTo(startsAt.format(ISO_LOCAL_DATE_TIME)));
     }
 
     @Test
@@ -80,11 +82,11 @@ class EventApiTest extends ApiTest {
         given().body(eventBody(newName, newVenue, newStart))
                 .put(Endpoints.EVENT, eventId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.event(HttpStatus.OK))
                 .body("id", equalTo(eventId))
                 .body("name", equalTo(newName))
                 .body("venue", equalTo(newVenue))
-                .body("startsAt", equalTo(newStart.toString()));
+                .body("startsAt", equalTo(newStart.format(ISO_LOCAL_DATE_TIME)));
     }
 
     @Test
@@ -94,7 +96,7 @@ class EventApiTest extends ApiTest {
         given().delete(Endpoints.EVENT, eventId)
                 .then().spec(Specs.status(HttpStatus.NO_CONTENT));
         given().get(Endpoints.EVENT, eventId)
-                .then().spec(Specs.status(HttpStatus.NOT_FOUND));
+                .then().spec(Specs.error(HttpStatus.NOT_FOUND));
     }
 
     @Test

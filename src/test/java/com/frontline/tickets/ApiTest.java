@@ -95,7 +95,7 @@ abstract class ApiTest {
     int createEvent(LocalDateTime startsAt) {
         return given().body(eventBody(startsAt))
                 .post(Endpoints.EVENTS)
-                .then().spec(Specs.status(HttpStatus.CREATED))
+                .then().spec(Specs.event(HttpStatus.CREATED))
                 .extract().path("id");
     }
 
@@ -104,7 +104,7 @@ abstract class ApiTest {
                 TestData.text("ticket-type.price"), capacity);
         return given().body(body)
                 .post(Endpoints.TICKET_TYPES, eventId)
-                .then().spec(Specs.status(HttpStatus.CREATED))
+                .then().spec(Specs.ticketType(HttpStatus.CREATED))
                 .extract().path("id");
     }
 

@@ -28,7 +28,7 @@ class TicketTypeApiTest extends ApiTest {
                 .post(Endpoints.TICKET_TYPES, eventId);
         int typeId = response.path("id");
         response.then()
-                .spec(Specs.status(HttpStatus.CREATED))
+                .spec(Specs.ticketType(HttpStatus.CREATED))
                 .header("Location",
                         endsWith(Endpoints.fill(Endpoints.TICKET_TYPE, eventId, typeId)))
                 .body("id", notNullValue())
@@ -38,13 +38,14 @@ class TicketTypeApiTest extends ApiTest {
                 .body("capacity", equalTo(TestData.number("vip.capacity")));
     }
 
-    @ParameterizedTest(name = "{0}: Create a ticket type. {1}")
+    @ParameterizedTest(name = "{0}: {1} an invalid ticket type. {3}")
     @CsvFileSource(resources = "/data/invalid-ticket-types.csv", numLinesToSkip = 1)
-    void createAnInvalidTicketType(String tcId, String scenario, String name, String price,
-            Integer capacity, String field) {
-        int eventId = createEvent(nextYear());
+    void sendAnInvalidTicketType(String tcId, String method, String path, String scenario,
+            String name, String price, Integer capacity, String field) {
+        Sale sale = openSale(CAPACITY);
+        String filledPath = Endpoints.fill(path, sale.eventId(), sale.ticketTypeId());
         Response response = given().body(ticketTypeBody(name, price, capacity))
-                .post(Endpoints.TICKET_TYPES, eventId);
+                .request(method, filledPath);
         assertError(response, HttpStatus.BAD_REQUEST, TestData.text("message.invalid-request"));
         response.then().body("fields", hasKey(field));
     }
@@ -56,7 +57,7 @@ class TicketTypeApiTest extends ApiTest {
         int typeId = createTicketType(eventId, CAPACITY);
         given().get(Endpoints.TICKET_TYPES, eventId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.plainList("schemas/ticket-type-list.json"))
                 .body("id", hasItem(typeId));
     }
 
@@ -67,7 +68,7 @@ class TicketTypeApiTest extends ApiTest {
         int typeId = createTicketType(eventId, CAPACITY);
         given().get(Endpoints.TICKET_TYPE, eventId, typeId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.ticketType(HttpStatus.OK))
                 .body("id", equalTo(typeId))
                 .body("eventId", equalTo(eventId))
                 .body("name", equalTo(TestData.text("ticket-type.name")))
@@ -85,7 +86,7 @@ class TicketTypeApiTest extends ApiTest {
                         TestData.number("ticket-type.updated.capacity")))
                 .put(Endpoints.TICKET_TYPE, eventId, typeId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.ticketType(HttpStatus.OK))
                 .body("id", equalTo(typeId))
                 .body("name", equalTo(TestData.text("ticket-type.updated.name")))
                 .body("price", equalTo(TestData.price("ticket-type.updated.price")))
@@ -100,7 +101,7 @@ class TicketTypeApiTest extends ApiTest {
         given().delete(Endpoints.TICKET_TYPE, eventId, typeId)
                 .then().spec(Specs.status(HttpStatus.NO_CONTENT));
         given().get(Endpoints.TICKET_TYPE, eventId, typeId)
-                .then().spec(Specs.status(HttpStatus.NOT_FOUND));
+                .then().spec(Specs.error(HttpStatus.NOT_FOUND));
     }
 
     @Test

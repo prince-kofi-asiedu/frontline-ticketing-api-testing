@@ -1,0 +1,6 @@
+tcId,method,path
+TC-API-055,POST,/api/events
+TC-API-055,PUT,/api/events/{eventId}
+TC-API-055,POST,/api/events/{eventId}/ticket-types
+TC-API-055,PUT,/api/events/{eventId}/ticket-types/{id}
+TC-API-055,POST,/api/events/{eventId}/claims

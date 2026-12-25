@@ -20,13 +20,13 @@ class ClaimRetryTest extends ApiTest {
 
     private Response firstClaim(Sale sale, String key) {
         Response first = claim(sale, key, BUYER);
-        first.then().spec(Specs.status(HttpStatus.CREATED));
+        first.then().spec(Specs.claim(HttpStatus.CREATED));
         return first;
     }
 
     private static void assertRetryReturns(Response retry, Response first) {
         retry.then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.claim(HttpStatus.OK))
                 .header("Location", equalTo(first.header("Location")))
                 .body("id", equalTo(claimId(first)));
     }
@@ -88,7 +88,7 @@ class ClaimRetryTest extends ApiTest {
         Response first = firstClaim(sale, key);
         given().body(eventBody(anHourAgo()))
                 .put(Endpoints.EVENT, sale.eventId())
-                .then().spec(Specs.status(HttpStatus.OK));
+                .then().spec(Specs.event(HttpStatus.OK));
         assertRetryReturns(claim(sale, key, BUYER), first);
     }
 }

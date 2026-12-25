@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "The HAL list of events, sent for Accept: application/hal+json. Each item in _embedded.events must match event.json and have a self link, and the list itself has a self link.",
+  "allOf": [
+    {
+      "$ref": "links.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "_embedded"
+      ],
+      "properties": {
+        "_embedded": {
+          "type": "object",
+          "required": [
+            "events"
+          ],
+          "properties": {
+            "events": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "event.json"
+                  },
+                  {
+                    "$ref": "links.json"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

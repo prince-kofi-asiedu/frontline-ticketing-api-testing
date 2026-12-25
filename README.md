@@ -34,6 +34,20 @@ coverage report is at `target/site/jacoco/index.html`.
 
 All three commands check the code against `checkstyle.xml` first. A violation stops the build.
 
+To run the tests in Docker, the same way GitHub Actions does:
+
+```bash
+docker build -t frontline-tests .
+docker run --name suite frontline-tests
+docker cp suite:/suite/target/allure-report ./allure-report   # open allure-report/index.html
+docker rm suite
+```
+
+GitHub Actions runs this on every push and saves the results as the `test-results` artifact. The
+latest report for `main` is at
+https://prince-kofi-asiedu.github.io/frontline-ticketing-api-testing/.
+See [Pipeline](TESTPLAN.md#pipeline) in the test plan.
+
 When the API is running, its description is at `http://localhost:8080/swagger-ui.html`.
 
 ## Sample data

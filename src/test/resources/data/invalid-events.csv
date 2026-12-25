@@ -1,5 +1,9 @@
-tcId,scenario,name,venue,hasStart,field
-TC-API-015,No name,,Accra Arena,true,name
-TC-API-015,Blank name,"   ",Accra Arena,true,name
-TC-API-015,No venue,Highlife Night,,true,venue
-TC-API-015,No start time,Highlife Night,Accra Arena,false,startsAt
+tcId,method,path,scenario,name,venue,hasStart,field
+TC-API-015,POST,/api/events,No name,,Accra Arena,true,name
+TC-API-015,POST,/api/events,Blank name,"   ",Accra Arena,true,name
+TC-API-015,POST,/api/events,No venue,Highlife Night,,true,venue
+TC-API-015,POST,/api/events,No start time,Highlife Night,Accra Arena,false,startsAt
+TC-API-053,PUT,/api/events/{eventId},No name,,Accra Arena,true,name
+TC-API-053,PUT,/api/events/{eventId},Blank name,"   ",Accra Arena,true,name
+TC-API-053,PUT,/api/events/{eventId},No venue,Highlife Night,,true,venue
+TC-API-053,PUT,/api/events/{eventId},No start time,Highlife Night,Accra Arena,false,startsAt
