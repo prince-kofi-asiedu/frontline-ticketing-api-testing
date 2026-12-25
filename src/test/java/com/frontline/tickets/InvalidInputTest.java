@@ -14,7 +14,8 @@ class InvalidInputTest extends ApiTest {
     private static final int CAPACITY = TestData.number("ticket-type.capacity");
     private static final String NOT_A_NUMBER = TestData.text("invalid.event.id");
 
-    @ParameterizedTest(name = "{0}: {1} {2} with a body that is not JSON")
+    @ParameterizedTest(name = "{0}: {1} {2} with a body that is not JSON",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/malformed-bodies.csv", numLinesToSkip = 1)
     void bodyThatIsNotJson(String tcId, String method, String path) {
         Sale sale = openSale(CAPACITY);
@@ -25,7 +26,8 @@ class InvalidInputTest extends ApiTest {
         response.then().body("fields", anEmptyMap());
     }
 
-    @ParameterizedTest(name = "{0}: {1} {2} with an ID that is not a number")
+    @ParameterizedTest(name = "{0}: {1} {2} with an ID that is not a number",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/non-numeric-ids.csv", numLinesToSkip = 1)
     void idThatIsNotANumber(String tcId, String method, String path, String field) {
         Sale sale = openSale(CAPACITY);

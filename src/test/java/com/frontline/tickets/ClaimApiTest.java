@@ -84,7 +84,8 @@ class ClaimApiTest extends ApiTest {
     }
 
     /** An empty key cell means the request has no Idempotency-Key header at all. */
-    @ParameterizedTest(name = "{0}: Claim with the key [{1}]")
+    @ParameterizedTest(name = "{0}: Claim with the key [{1}]",
+            quoteTextArguments = false)
     @CsvSource(value = {
         "TC-API-008,,message.key-required",
         "TC-API-029,'   ',message.key-blank"
@@ -101,7 +102,8 @@ class ClaimApiTest extends ApiTest {
         response.then().body("fields." + KEY_HEADER, equalTo(TestData.text(messageKey)));
     }
 
-    @ParameterizedTest(name = "{0}: Claim with a wrong body. {1}")
+    @ParameterizedTest(name = "{0}: Claim with a wrong body. {1}",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/invalid-claims.csv", numLinesToSkip = 1)
     void claimWithAWrongBodyIsRefused(String tcId, String scenario, Integer ticketTypeId,
             String buyerName, String buyerEmail, String fields) {

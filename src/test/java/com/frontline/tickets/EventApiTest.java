@@ -36,7 +36,8 @@ class EventApiTest extends ApiTest {
                 .body("startsAt", equalTo(startsAt.format(ISO_LOCAL_DATE_TIME)));
     }
 
-    @ParameterizedTest(name = "{0}: {1} an invalid event. {3}")
+    @ParameterizedTest(name = "{0}: {1} an invalid event. {3}",
+            quoteTextArguments = false)
     @CsvFileSource(resources = "/data/invalid-events.csv", numLinesToSkip = 1)
     void sendAnInvalidEvent(String tcId, String method, String path, String scenario,
             String name, String venue, boolean hasStart, String field) {
