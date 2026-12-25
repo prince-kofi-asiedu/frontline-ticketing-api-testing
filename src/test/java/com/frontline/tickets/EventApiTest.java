@@ -1,6 +1,7 @@
 package com.frontline.tickets;
 
 import static io.restassured.RestAssured.given;
+import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -32,7 +33,7 @@ class EventApiTest extends ApiTest {
                 .body("id", notNullValue())
                 .body("name", equalTo(NAME))
                 .body("venue", equalTo(VENUE))
-                .body("startsAt", equalTo(startsAt.toString()));
+                .body("startsAt", equalTo(startsAt.format(ISO_LOCAL_DATE_TIME)));
     }
 
     @ParameterizedTest(name = "{0}: {1} an invalid event. {3}")
@@ -68,7 +69,7 @@ class EventApiTest extends ApiTest {
                 .body("id", equalTo(eventId))
                 .body("name", equalTo(NAME))
                 .body("venue", equalTo(VENUE))
-                .body("startsAt", equalTo(startsAt.toString()));
+                .body("startsAt", equalTo(startsAt.format(ISO_LOCAL_DATE_TIME)));
     }
 
     @Test
@@ -85,7 +86,7 @@ class EventApiTest extends ApiTest {
                 .body("id", equalTo(eventId))
                 .body("name", equalTo(newName))
                 .body("venue", equalTo(newVenue))
-                .body("startsAt", equalTo(newStart.toString()));
+                .body("startsAt", equalTo(newStart.format(ISO_LOCAL_DATE_TIME)));
     }
 
     @Test
