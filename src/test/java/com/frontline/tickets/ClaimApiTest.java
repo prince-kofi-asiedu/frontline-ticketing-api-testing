@@ -45,7 +45,7 @@ class ClaimApiTest extends ApiTest {
         Sale sale = openSale(CAPACITY);
         Response response = claim(sale, newKey(), BUYER);
         response.then()
-                .spec(Specs.status(HttpStatus.CREATED))
+                .spec(Specs.claim(HttpStatus.CREATED))
                 .header("Location", endsWith(
                         Endpoints.fill(Endpoints.CLAIM, sale.eventId(), claimId(response))));
         assertClaim(response.then(), sale, BUYER);
@@ -56,7 +56,7 @@ class ClaimApiTest extends ApiTest {
     void sameKeyWithADifferentBuyerIsRefused() {
         Sale sale = openSale(CAPACITY);
         String key = newKey();
-        claim(sale, key, BUYER).then().spec(Specs.status(HttpStatus.CREATED));
+        claim(sale, key, BUYER).then().spec(Specs.claim(HttpStatus.CREATED));
         Response response = claim(sale, key, TestData.text("other-buyer.name"));
         assertError(response, HttpStatus.UNPROCESSABLE_CONTENT, KEY_REUSED);
         assertEquals(1, claimCount(sale.eventId()));
@@ -68,8 +68,8 @@ class ClaimApiTest extends ApiTest {
         Sale sale = openSale(CAPACITY);
         Response first = claim(sale, newKey(), BUYER);
         Response second = claim(sale, newKey(), BUYER);
-        first.then().spec(Specs.status(HttpStatus.CREATED));
-        second.then().spec(Specs.status(HttpStatus.CREATED));
+        first.then().spec(Specs.claim(HttpStatus.CREATED));
+        second.then().spec(Specs.claim(HttpStatus.CREATED));
         assertNotEquals(claimId(first), claimId(second));
         assertEquals(2, claimCount(sale.eventId()));
     }
@@ -130,7 +130,7 @@ class ClaimApiTest extends ApiTest {
         int second = claimId(claim(sale, newKey(), BUYER));
         given().get(Endpoints.CLAIMS, sale.eventId())
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.halList("schemas/claim-list.json"))
                 .body("_embedded.claims", hasSize(2))
                 .body("_embedded.claims.id", hasItems(first, second));
     }
@@ -142,7 +142,7 @@ class ClaimApiTest extends ApiTest {
         int id = claimId(claim(sale, newKey(), BUYER));
         ValidatableResponse response = given().get(Endpoints.CLAIM, sale.eventId(), id)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.claim(HttpStatus.OK))
                 .body("id", equalTo(id));
         assertClaim(response, sale, BUYER);
     }
@@ -161,7 +161,7 @@ class ClaimApiTest extends ApiTest {
         Sale sale = openSale(CAPACITY);
         Sale other = openSale(CAPACITY);
         String key = newKey();
-        claim(sale, key, BUYER).then().spec(Specs.status(HttpStatus.CREATED));
+        claim(sale, key, BUYER).then().spec(Specs.claim(HttpStatus.CREATED));
         assertError(claim(other, key, BUYER), HttpStatus.UNPROCESSABLE_CONTENT, KEY_REUSED);
         assertEquals(0, claimCount(other.eventId()));
     }

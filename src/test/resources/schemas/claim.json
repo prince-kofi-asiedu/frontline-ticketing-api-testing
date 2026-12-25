@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-04/schema#",
-  "description": "One claim. Extra fields are allowed, but buyerEmail and idempotencyKey must never appear, because anyone can read a claim.",
+  "description": "One claim. Extra fields are allowed, but buyerEmail and idempotencyKey must never appear, because anyone can read a claim. Every claim, alone or in a list, has a self link.",
   "type": "object",
   "required": [
     "id",
@@ -12,7 +12,8 @@
     "ticketTypeName",
     "price",
     "buyerName",
-    "claimedAt"
+    "claimedAt",
+    "_links"
   ],
   "properties": {
     "id": {
@@ -45,6 +46,25 @@
     },
     "claimedAt": {
       "type": "string"
+    },
+    "_links": {
+      "type": "object",
+      "required": [
+        "self"
+      ],
+      "properties": {
+        "self": {
+          "type": "object",
+          "required": [
+            "href"
+          ],
+          "properties": {
+            "href": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   },
   "not": {

@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "The HAL list of an event's ticket types, sent for Accept: application/hal+json. Each item in _embedded.ticket-types must match ticket-type.json and have a self link, and the list itself has a self link.",
+  "allOf": [
+    {
+      "$ref": "links.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "_embedded"
+      ],
+      "properties": {
+        "_embedded": {
+          "type": "object",
+          "required": [
+            "ticket-types"
+          ],
+          "properties": {
+            "ticket-types": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "ticket-type.json"
+                  },
+                  {
+                    "$ref": "links.json"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

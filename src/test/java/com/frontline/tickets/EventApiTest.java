@@ -27,7 +27,7 @@ class EventApiTest extends ApiTest {
         Response response = given().body(eventBody(startsAt)).post(Endpoints.EVENTS);
         int eventId = response.path("id");
         response.then()
-                .spec(Specs.status(HttpStatus.CREATED))
+                .spec(Specs.event(HttpStatus.CREATED))
                 .header("Location", endsWith(Endpoints.fill(Endpoints.EVENT, eventId)))
                 .body("id", notNullValue())
                 .body("name", equalTo(NAME))
@@ -52,7 +52,7 @@ class EventApiTest extends ApiTest {
         int eventId = createEvent(nextYear());
         given().get(Endpoints.EVENTS)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.plainList("schemas/event-list.json"))
                 .body("id", hasItem(eventId));
     }
 
@@ -63,7 +63,7 @@ class EventApiTest extends ApiTest {
         int eventId = createEvent(startsAt);
         given().get(Endpoints.EVENT, eventId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.event(HttpStatus.OK))
                 .body("id", equalTo(eventId))
                 .body("name", equalTo(NAME))
                 .body("venue", equalTo(VENUE))
@@ -80,7 +80,7 @@ class EventApiTest extends ApiTest {
         given().body(eventBody(newName, newVenue, newStart))
                 .put(Endpoints.EVENT, eventId)
                 .then()
-                .spec(Specs.status(HttpStatus.OK))
+                .spec(Specs.event(HttpStatus.OK))
                 .body("id", equalTo(eventId))
                 .body("name", equalTo(newName))
                 .body("venue", equalTo(newVenue))
@@ -94,7 +94,7 @@ class EventApiTest extends ApiTest {
         given().delete(Endpoints.EVENT, eventId)
                 .then().spec(Specs.status(HttpStatus.NO_CONTENT));
         given().get(Endpoints.EVENT, eventId)
-                .then().spec(Specs.status(HttpStatus.NOT_FOUND));
+                .then().spec(Specs.error(HttpStatus.NOT_FOUND));
     }
 
     @Test
