@@ -2,9 +2,14 @@ name: Tests
 
 on: push
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      report: ${{ steps.pages.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -29,3 +34,28 @@ jobs:
           name: test-results
           path: results/
           retention-days: 14
+
+      - name: Save the report for GitHub Pages
+        id: pages
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('results/allure-report/index.html') != ''
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: results/allure-report
+
+  publish-report:
+    needs: test
+    if: always() && needs.test.outputs.report == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish the Allure report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
