@@ -167,6 +167,31 @@ class ClaimApiTest extends ApiTest {
     }
 
     @Test
+    @DisplayName("TC-API-062: Use the same key with a different ticket type")
+    void sameKeyWithADifferentTicketTypeIsRefused() {
+        Sale sale = openSale(CAPACITY);
+        int otherTypeId = createTicketType(sale.eventId(), CAPACITY);
+        String key = newKey();
+        claim(sale, key, BUYER).then().spec(Specs.claim(HttpStatus.CREATED));
+        Response response = claim(sale.eventId(), key, otherTypeId, BUYER);
+        assertError(response, HttpStatus.UNPROCESSABLE_CONTENT, KEY_REUSED);
+        assertEquals(1, claimCount(sale.eventId()));
+    }
+
+    @Test
+    @DisplayName("TC-API-063: Use the same key with a different email")
+    void sameKeyWithADifferentEmailIsRefused() {
+        Sale sale = openSale(CAPACITY);
+        String key = newKey();
+        claim(sale, key, BUYER).then().spec(Specs.claim(HttpStatus.CREATED));
+        Response response = given().header(KEY_HEADER, key)
+                .body(claimBody(sale.ticketTypeId(), BUYER, TestData.text("other-buyer.email")))
+                .post(Endpoints.CLAIMS, sale.eventId());
+        assertError(response, HttpStatus.UNPROCESSABLE_CONTENT, KEY_REUSED);
+        assertEquals(1, claimCount(sale.eventId()));
+    }
+
+    @Test
     @DisplayName("TC-API-034: Claim with an event ID that is not a number")
     void claimWithAnEventIdThatIsNotANumber() {
         Response response = given().header(KEY_HEADER, newKey())
